@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>مصروفات الأسرة</title>
 <!--
-  Expense Tracker Mini App — frontend v1.0.1 (SPEC v1.0.1, 2026-12-08)
+  Expense Tracker Mini App — frontend v1.0.1 + v2 (SPEC v1.0.2 + v2:
+  monthly budgets, recurring rules, audit log with restore)
   Single self-contained file. ONLY external script: telegram-web-app.js.
   Static-hosting build: API_URL defaults to the family's /exec; override with ?api=. (SPEC item 6 fallback.)
   No Webhook, no sendData (§10.3, §11.2): the bot is a menu button only;
@@ -113,6 +114,8 @@
   .bar-row .bar-label { display: flex; justify-content: space-between; font-size: 14px; }
   .bar { height: 10px; border-radius: 5px; background: var(--tg-theme-secondary-bg-color, #e5e5e5); overflow: hidden; margin-top: 4px; }
   .bar > div { height: 100%; background: var(--tg-theme-button-color, #2481cc); }
+  .bar > div.over { background: var(--tg-theme-destructive-text-color, #cc0000); }
+  .bar > div.warn { background: #d99a2b; }
   .empty, .loading, .error { text-align: center; color: var(--tg-theme-hint-color, #888888); padding: 28px 10px; }
   .error { color: var(--tg-theme-destructive-text-color, #cc0000); }
   .muted { color: var(--tg-theme-hint-color, #888888); font-size: 13px; }
@@ -176,6 +179,8 @@
     <section id="screen-home" class="screen active">
       <h2 id="home-month-title">ملخص الشهر الحالي</h2>
       <div id="home-summary" class="loading">جارٍ التحميل…</div>
+      <h3>ميزانيات الشهر</h3>
+      <div id="home-budgets"><div class="loading">جارٍ التحميل…</div></div>
       <div class="row">
         <button id="btn-add-expense">+ مصروف</button>
         <button id="btn-add-income" class="secondary">+ دخل</button>
@@ -302,6 +307,42 @@
         <div id="mg-search-results"></div>
       </div>
       <p class="muted">لا حذف للأنواع أو البنود أو المصادر في v1 (§13).</p>
+      <div id="mg-budgets-section" class="inline-form hidden">
+        <h3>الميزانيات الشهرية</h3>
+        <p class="muted" id="mg-budgets-month"></p>
+        <div id="mg-budgets-list"></div>
+        <label class="field" for="mg-budget-cat">النوع</label>
+        <select id="mg-budget-cat"></select>
+        <label class="field" for="mg-budget-amount">المبلغ (بوحدات عملة الأساس الكبرى)</label>
+        <input id="mg-budget-amount" type="text" inputmode="decimal" dir="ltr" placeholder="مثال: 5000">
+        <div class="row"><button id="mg-budget-save" type="button">حفظ الميزانية</button>
+        <button id="mg-budget-cancel" type="button" class="secondary hidden">إلغاء التعديل</button></div>
+      </div>
+      <div id="mg-recurring-section" class="inline-form hidden">
+        <h3>القيود المتكررة</h3>
+        <div id="mg-rules-list"></div>
+        <label class="field" for="mg-rule-cat">النوع</label>
+        <select id="mg-rule-cat"></select>
+        <label class="field" for="mg-rule-item">البند</label>
+        <select id="mg-rule-item"></select>
+        <label class="field" for="mg-rule-amount">المبلغ</label>
+        <input id="mg-rule-amount" type="text" inputmode="decimal" dir="ltr" placeholder="مثال: 250.00">
+        <label class="field" for="mg-rule-currency">العملة</label>
+        <select id="mg-rule-currency"></select>
+        <label class="field" for="mg-rule-day">يوم الشهر</label>
+        <select id="mg-rule-day"></select>
+        <label class="field" for="mg-rule-start">تاريخ البداية</label>
+        <input id="mg-rule-start" type="date">
+        <label class="field" for="mg-rule-notes">ملاحظات (اختياري)</label>
+        <input id="mg-rule-notes" type="text" maxlength="200">
+        <label class="field"><input id="mg-rule-enabled" type="checkbox" checked style="width:auto"> مفعّلة</label>
+        <div class="row"><button id="mg-rule-save" type="button">إضافة القاعدة</button>
+        <button id="mg-rule-cancel" type="button" class="secondary hidden">إلغاء التعديل</button></div>
+      </div>
+      <div id="mg-audit-section" class="inline-form hidden">
+        <h3>سجل التعديلات</h3>
+        <div id="mg-audit-list"></div>
+      </div>
     </section>
 
     <section id="screen-settings" class="screen">
@@ -548,6 +589,9 @@ const state = {
   year: cairoYear(), yearData: null,
   settingsFull: null,
   editing: null, // entry being edited, or null
+  // v2: budgets / recurring rules / audit log (owner-only sections in manage)
+  budgetProgress: null, budgets: [], recurringRules: [], auditLog: [],
+  editingBudget: null, editingRule: null,
 };
 function saveLastUsed() {
   try {
@@ -805,10 +849,51 @@ async function refreshHome() {
     state.homeEntries = entries;
     renderHomeSummary();
     renderEntries(document.getElementById('home-entries'), entries.slice(0, 10), false);
+    loadHomeBudgets();
   } catch (e) {
     if (state.homeSummary) renderHomeSummary();
     else document.getElementById('home-summary').innerHTML = '<div class="error">' + esc(errMessage(e)) + '</div>';
   }
+}
+/* ================= ميزانيات الشهر (v2) ================= */
+// شريط تقدم واحد لكل نوع: المصروف/الميزانية + النسبة.
+// أحمر عند ≥100%، كهرماني عند ≥80%، عادي دونها.
+function budgetBarClass(pct) { return pct >= 1 ? 'over' : (pct >= 0.8 ? 'warn' : ''); }
+function budgetBarsHTML(d) {
+  if (!d) return '';
+  const base = d.baseCurrency || state.baseCurrency;
+  const rows = (d.progress || []).map(p => {
+    const pct = p.pct != null ? p.pct : (p.budgetMinor ? p.spentMinor / p.budgetMinor : 0);
+    const w = Math.min(100, Math.max(0, Math.round(pct * 100)));
+    return '<div class="bar-row"><div class="bar-label"><span>' + esc(p.category) + '</span><span>' + esc(fmtMoney(p.spentMinor, base)) + ' / ' + esc(fmtMoney(p.budgetMinor, base)) + ' · ' + fmtPct(pct) + '</span></div><div class="bar"><div class="' + budgetBarClass(pct) + '" style="width:' + w + '%"></div></div></div>';
+  }).join('');
+  const unb = (d.unbudgeted || []).map(u =>
+    '<div class="muted">بلا ميزانية: ' + esc(u.category) + ' — ' + esc(fmtMoney(u.spentMinor, base)) + '</div>').join('');
+  if (!rows && !unb) return '<div class="empty">لا ميزانيات محددة لهذا الشهر.</div>';
+  return rows + unb;
+}
+async function loadHomeBudgets() {
+  const box = document.getElementById('home-budgets'); if (!box) return;
+  try {
+    const d = await api('getBudgetProgress', { month: state.currentMonth });
+    state.budgetProgress = d;
+    box.innerHTML = budgetBarsHTML(d);
+  } catch (e) { box.innerHTML = '<div class="muted">تعذّر تحميل الميزانيات.</div>'; }
+}
+// إن كانت الفترة شهرًا تقويميًا واحدًا بالضبط أعدِ الشهر، وإلا null.
+function reportMonthIfSingle(range) {
+  if (!range || !range.from || !range.to) return null;
+  const ym = range.from.slice(0, 7);
+  if (range.from !== ym + '-01') return null;
+  if (range.to.slice(0, 7) !== ym) return null;
+  return range.to === monthRange(ym).to ? ym : null;
+}
+async function loadReportBudgets(ym) {
+  const box = document.getElementById('report-budgets'); if (!box) return;
+  try {
+    const d = await api('getBudgetProgress', { month: ym });
+    box.innerHTML = '<h3>ميزانيات الشهر</h3>' + budgetBarsHTML(d);
+  } catch (e) { box.innerHTML = ''; }
 }
 function renderHomeSummary() {
   const s = state.homeSummary; if (!s) return;
@@ -1137,6 +1222,7 @@ function renderReport() {
     card('المصروفات', fmtMoney(expenses, state.baseCurrency), '') +
     card('الصافي (الادخار الشهري)', fmtMoney(net, state.baseCurrency), net < 0 ? 'negative' : 'positive') +
     card('معدل الادخار', rate == null ? '—' : fmtPct(rate), '') + prevCmp + '</div>';
+  html += '<div id="report-budgets"></div>';
   html += '<div class="row"><button id="rep-export-csv" type="button" class="secondary">تصدير التقرير (CSV)</button></div><div id="rep-export-result" class="muted"></div>';
   html += '<h3>المصروفات حسب النوع</h3>';
   html += byCat.length ? byCat.map(c =>
@@ -1162,6 +1248,8 @@ function renderReport() {
   }
   body.innerHTML = html + '<h3>القيود</h3><div id="report-entries"></div>';
   renderEntries(document.getElementById('report-entries'), r.entries || [], true);
+  const repYm = reportMonthIfSingle(range);
+  if (repYm) loadReportBudgets(repYm);
   const expBtn = document.getElementById('rep-export-csv');
   if (expBtn) expBtn.onclick = exportReportCsv;
   if (r.page && r.page.hasMore) {
@@ -1268,6 +1356,220 @@ function renderYear() {
 function renderManageLists() {
   const sel = document.getElementById('mg-item-cat');
   sel.innerHTML = state.categories.map(c => '<option value="' + esc(c.name) + '">' + esc(c.name) + '</option>').join('');
+  const bSel = document.getElementById('mg-budget-cat');
+  if (bSel) bSel.innerHTML = state.categories.map(c => '<option value="' + esc(c.name) + '">' + esc(c.name) + '</option>').join('');
+  const rSel = document.getElementById('mg-rule-cat');
+  if (rSel) rSel.innerHTML = state.categories.map(c => '<option value="' + esc(c.name) + '">' + esc(c.name) + '</option>').join('');
+  const cSel = document.getElementById('mg-rule-currency');
+  if (cSel && !cSel.options.length) cSel.innerHTML = CURRENCIES.map(c => '<option value="' + c.code + '"' + (c.code === state.baseCurrency ? ' selected' : '') + '>' + c.code + ' — ' + esc(c.name) + '</option>').join('');
+  const daySel = document.getElementById('mg-rule-day');
+  if (daySel && !daySel.options.length) for (let d = 1; d <= 31; d++) { const o = document.createElement('option'); o.value = d; o.textContent = d; daySel.appendChild(o); }
+  const start = document.getElementById('mg-rule-start');
+  if (start && !start.value) start.value = cairoTodayStr();
+  // أقسام v2 للمالك فقط؛ تُخفى عن غير المالكين.
+  ['mg-budgets-section', 'mg-recurring-section', 'mg-audit-section'].forEach(id => {
+    const el = document.getElementById(id); if (el) el.classList.toggle('hidden', !state.isOwner);
+  });
+  if (state.isOwner) { fillRuleForm(null); loadManageV2(); }
+}
+async function loadManageV2() {
+  await Promise.all([loadBudgets(), loadRecurringRules(), loadAuditLog()]);
+}
+
+/* ================= الميزانيات الشهرية (v2، مالك فقط) ================= */
+async function loadBudgets() {
+  const list = document.getElementById('mg-budgets-list');
+  const monthEl = document.getElementById('mg-budgets-month');
+  const month = state.currentMonth;
+  if (monthEl) monthEl.textContent = 'شهر ' + monthName(month) + ' — عملة الأساس: ' + state.baseCurrency;
+  if (list) list.innerHTML = '<div class="loading">جارٍ التحميل…</div>';
+  try {
+    const b = await api('getBudgets', { month });
+    const p = await api('getBudgetProgress', { month });
+    state.budgets = b.budgets || [];
+    state.budgetProgress = p;
+    renderBudgetsList();
+  } catch (e) { if (list) list.innerHTML = '<div class="error">' + esc(errMessage(e)) + '</div>'; }
+}
+function renderBudgetsList() {
+  const list = document.getElementById('mg-budgets-list'); if (!list) return;
+  const prog = {};
+  ((state.budgetProgress && state.budgetProgress.progress) || []).forEach(x => { prog[x.category] = x; });
+  if (!state.budgets.length) { list.innerHTML = '<div class="empty">لا ميزانيات محددة لهذا الشهر.</div>'; return; }
+  list.innerHTML = '';
+  state.budgets.forEach(b => {
+    const pr = prog[b.category];
+    const spent = pr ? pr.spentMinor : 0;
+    const pct = pr ? (pr.pct != null ? pr.pct : (b.amountMinor ? spent / b.amountMinor : 0)) : 0;
+    const div = document.createElement('div'); div.className = 'bar-row';
+    div.innerHTML = '<div class="bar-label"><span>' + esc(b.category) + '</span><span>' + esc(fmtMoney(spent, state.baseCurrency)) + ' / ' + esc(fmtMoney(b.amountMinor, state.baseCurrency)) + ' · ' + fmtPct(pct) + '</span></div>' +
+      '<div class="bar"><div class="' + budgetBarClass(pct) + '" style="width:' + Math.min(100, Math.max(0, Math.round(pct * 100))) + '%"></div></div>' +
+      '<div class="actions" style="display:flex;gap:6px;margin-top:6px"><button type="button" class="small secondary" data-act="edit">تعديل</button><button type="button" class="small danger" data-act="del">حذف</button></div>';
+    div.querySelector('[data-act="edit"]').onclick = () => {
+      state.editingBudget = b.category;
+      document.getElementById('mg-budget-cat').value = b.category;
+      document.getElementById('mg-budget-amount').value = minorToText(b.amountMinor, state.baseCurrency);
+      document.getElementById('mg-budget-cancel').classList.remove('hidden');
+      document.getElementById('mg-budget-amount').focus();
+    };
+    div.querySelector('[data-act="del"]').onclick = async () => {
+      const ok = await showConfirmMsg('حذف ميزانية «' + b.category + '» لشهر ' + monthName(state.currentMonth) + '؟');
+      if (!ok) return;
+      try { await api('deleteBudget', { category: b.category, month: state.currentMonth }); hapticSuccess(); toast('تم حذف الميزانية.'); await loadBudgets(); }
+      catch (e) { hapticError(); showAlertMsg(errMessage(e)); }
+    };
+    list.appendChild(div);
+  });
+}
+async function saveBudgetForm() {
+  const category = document.getElementById('mg-budget-cat').value;
+  const parsed = parseAmount(document.getElementById('mg-budget-amount').value, state.baseCurrency);
+  if (!category) { showAlertMsg('اختر النوع أولًا.'); return; }
+  if (!parsed.ok) { showAlertMsg('المبلغ غير صحيح.'); return; }
+  try {
+    // المبلغ نص بوحدات كبرى بعملة الأساس (§6.1: نص لا عدد عشري).
+    await api('setBudget', { category, month: state.currentMonth, amount: parsed.text });
+    hapticSuccess(); toast('تم حفظ الميزانية.');
+    document.getElementById('mg-budget-amount').value = '';
+    state.editingBudget = null;
+    document.getElementById('mg-budget-cancel').classList.add('hidden');
+    await loadBudgets();
+  } catch (e) { hapticError(); showAlertMsg(errMessage(e)); }
+}
+
+/* ================= القيود المتكررة (v2، مالك فقط) ================= */
+function fillRuleItems() {
+  const cat = document.getElementById('mg-rule-cat').value;
+  const sel = document.getElementById('mg-rule-item');
+  const list = state.items.filter(i => i.category === cat);
+  sel.innerHTML = list.map(i => '<option value="' + esc(i.name) + '">' + esc(i.name) + '</option>').join('');
+}
+function fillRuleForm(r) {
+  state.editingRule = r ? r.id : null;
+  const catSel = document.getElementById('mg-rule-cat');
+  catSel.value = r ? r.category : (state.categories[0] ? state.categories[0].name : '');
+  fillRuleItems();
+  const itemSel = document.getElementById('mg-rule-item');
+  if (r) itemSel.value = r.item;
+  document.getElementById('mg-rule-amount').value = r ? minorToText(r.amountMinor, r.currency || state.baseCurrency) : '';
+  document.getElementById('mg-rule-currency').value = r ? (r.currency || state.baseCurrency) : state.baseCurrency;
+  document.getElementById('mg-rule-day').value = r ? r.dayOfMonth : 1;
+  document.getElementById('mg-rule-start').value = r ? (r.startDate || '').slice(0, 10) : cairoTodayStr();
+  document.getElementById('mg-rule-notes').value = r ? (r.notes || '') : '';
+  document.getElementById('mg-rule-enabled').checked = r ? !!r.enabled : true;
+  document.getElementById('mg-rule-cancel').classList.toggle('hidden', !r);
+  document.getElementById('mg-rule-save').textContent = r ? 'حفظ التعديل' : 'إضافة القاعدة';
+}
+async function loadRecurringRules() {
+  const list = document.getElementById('mg-rules-list'); if (!list) return;
+  list.innerHTML = '<div class="loading">جارٍ التحميل…</div>';
+  try {
+    const d = await api('getRecurringRules', {});
+    state.recurringRules = d.rules || [];
+    renderRulesList();
+  } catch (e) { list.innerHTML = '<div class="error">' + esc(errMessage(e)) + '</div>'; }
+}
+function renderRulesList() {
+  const list = document.getElementById('mg-rules-list'); if (!list) return;
+  if (!state.recurringRules.length) { list.innerHTML = '<div class="empty">لا قيود متكررة بعد.</div>'; return; }
+  list.innerHTML = '';
+  state.recurringRules.forEach(r => {
+    const div = document.createElement('div'); div.className = 'entry';
+    div.innerHTML = '<div><div class="t">' + esc(r.item || '') + ' · ' + esc(r.category || '') + '</div>' +
+      '<div class="m">' + esc(fmtMoney(r.amountMinor, r.currency || state.baseCurrency)) + ' · يوم ' + esc(String(r.dayOfMonth)) + ' من كل شهر · ' + (r.enabled ? 'مفعّلة' : 'متوقفة') +
+      (r.lastRunYm ? ' · آخر تنفيذ: ' + esc(monthName(r.lastRunYm)) : '') + (r.notes ? ' · ' + esc(r.notes) : '') + '</div>' +
+      '<div class="actions"><button type="button" class="small secondary" data-act="toggle">' + (r.enabled ? 'إيقاف' : 'تفعيل') + '</button><button type="button" class="small secondary" data-act="edit">تعديل</button><button type="button" class="small danger" data-act="del">حذف</button></div></div>';
+    div.querySelector('[data-act="toggle"]').onclick = async () => {
+      try {
+        // التفعيل/الإيقاف: الحفظ نفسه بنفس id وenabled معكوس.
+        await api('saveRecurringRule', { id: r.id, category: r.category, item: r.item,
+          amount: minorToText(r.amountMinor, r.currency || state.baseCurrency),
+          currency: r.currency || state.baseCurrency, dayOfMonth: r.dayOfMonth,
+          startDate: r.startDate, enabled: !r.enabled, notes: r.notes || '' });
+        toast(r.enabled ? 'تم إيقاف القاعدة.' : 'تم تفعيل القاعدة.');
+        await loadRecurringRules();
+      } catch (e) { showAlertMsg(errMessage(e)); }
+    };
+    div.querySelector('[data-act="edit"]').onclick = () => fillRuleForm(r);
+    div.querySelector('[data-act="del"]').onclick = async () => {
+      const ok = await showConfirmMsg('حذف القاعدة المتكررة «' + (r.item || '') + '»؟ لن تُنشأ قيود جديدة منها بعد الآن.');
+      if (!ok) return;
+      try { await api('deleteRecurringRule', { id: r.id }); toast('تم حذف القاعدة.'); await loadRecurringRules(); }
+      catch (e) { showAlertMsg(errMessage(e)); }
+    };
+    list.appendChild(div);
+  });
+}
+async function saveRuleForm() {
+  const category = document.getElementById('mg-rule-cat').value;
+  const item = document.getElementById('mg-rule-item').value;
+  const currency = document.getElementById('mg-rule-currency').value;
+  const parsed = parseAmount(document.getElementById('mg-rule-amount').value, currency);
+  const day = parseInt(document.getElementById('mg-rule-day').value, 10);
+  const startDate = document.getElementById('mg-rule-start').value;
+  if (!category || !item) { showAlertMsg('اختر النوع والبند.'); return; }
+  if (!parsed.ok) { showAlertMsg('المبلغ غير صحيح.'); return; }
+  if (!(day >= 1 && day <= 31)) { showAlertMsg('يوم الشهر يجب أن يكون بين 1 و31.'); return; }
+  if (!startDate) { showAlertMsg('اختر تاريخ البداية.'); return; }
+  const payload = { category, item, amount: parsed.text, currency, dayOfMonth: day,
+    startDate, enabled: document.getElementById('mg-rule-enabled').checked,
+    notes: document.getElementById('mg-rule-notes').value.trim() };
+  if (state.editingRule) payload.id = state.editingRule;
+  try {
+    await api('saveRecurringRule', payload);
+    toast(state.editingRule ? 'تم حفظ التعديل.' : 'تمت إضافة القاعدة.');
+    fillRuleForm(null);
+    await loadRecurringRules();
+  } catch (e) { showAlertMsg(errMessage(e)); }
+}
+
+/* ================= سجل التعديلات (v2، مالك فقط) ================= */
+const AUDIT_ACTION_AR = {
+  ADD: 'إضافة', UPDATE: 'تعديل', DELETE: 'حذف', RESTORE: 'استرجاع',
+  ADD_CATEGORY: 'إضافة نوع', ADD_ITEM: 'إضافة بند', ADD_SOURCE: 'إضافة مصدر',
+  CREATE_MONTH_TAB: 'إنشاء تبويب شهري', CHANGE_CURRENCY: 'تغيير عملة الأساس',
+  RESTATED: 'إعادة حساب'
+};
+async function loadAuditLog() {
+  const list = document.getElementById('mg-audit-list'); if (!list) return;
+  list.innerHTML = '<div class="loading">جارٍ التحميل…</div>';
+  try {
+    const d = await api('getAuditLog', { limit: 50 });
+    state.auditLog = d.entries || [];
+    renderAuditList();
+  } catch (e) { list.innerHTML = '<div class="error">' + esc(errMessage(e)) + '</div>'; }
+}
+function renderAuditList() {
+  const list = document.getElementById('mg-audit-list'); if (!list) return;
+  if (!state.auditLog.length) { list.innerHTML = '<div class="empty">لا تغييرات مسجلة بعد.</div>'; return; }
+  list.innerHTML = '';
+  state.auditLog.forEach(en => {
+    const det = en.detail || null;
+    const actionAr = AUDIT_ACTION_AR[en.action] || en.action || '';
+    const time = en.time ? (fmtDate(String(en.time).slice(0, 10)) + ' ' + String(en.time).slice(11, 16)) : '—';
+    const detText = det ? [det.item || det.source || '', det.category || '', det.statement || ''].filter(Boolean).join(' · ') : '';
+    const amt = det && det.baseAmountMinor != null ? fmtMoney(det.baseAmountMinor, state.baseCurrency)
+      : (en.baseAmountMinor != null ? fmtMoney(en.baseAmountMinor, state.baseCurrency) : '');
+    const isDeleted = det && det.status === 'deleted';
+    const div = document.createElement('div'); div.className = 'entry';
+    div.innerHTML = '<div><div class="t">' + esc(actionAr) + (detText ? ' — ' + esc(detText) : '') + '</div>' +
+      '<div class="m">' + esc(time) + ' · ' + esc(en.userName || en.userId || '—') +
+      (det && det.date ? ' · ' + esc(fmtDate(det.date)) : '') + (amt ? ' · ' + esc(amt) : '') + '</div>' +
+      (isDeleted ? '<div class="actions"><button type="button" class="small secondary" data-act="restore">استرجاع</button></div>' : '') + '</div>';
+    const rb = div.querySelector('[data-act="restore"]');
+    if (rb) rb.onclick = async () => {
+      const ok = await showConfirmMsg('استرجاع هذا القيد المحذوف؟\n' + detText);
+      if (!ok) return;
+      try {
+        await api('restoreEntry', { id: en.refId });
+        hapticSuccess(); toast('تم استرجاع القيد.');
+        state.report = null;
+        await loadAuditLog();
+        await refreshHome();
+      } catch (e) { hapticError(); showAlertMsg(errMessage(e)); }
+    };
+    list.appendChild(div);
+  });
 }
 /* ================= بحث في القيود (v1.0.3) ================= */
 // يبحث في قيود السنة الحالية (حتى 200 قيد) ويطابق البند/النوع/المصدر/
@@ -1540,6 +1842,16 @@ function bindEvents() {
   document.getElementById('mg-cat-save').onclick = () => manageAdd('category');
   document.getElementById('mg-item-save').onclick = () => manageAdd('item');
   document.getElementById('mg-src-save').onclick = () => manageAdd('source');
+  // v2: الميزانيات والقواعد المتكررة (مالك فقط).
+  document.getElementById('mg-budget-save').onclick = saveBudgetForm;
+  document.getElementById('mg-budget-cancel').onclick = () => {
+    state.editingBudget = null;
+    document.getElementById('mg-budget-amount').value = '';
+    document.getElementById('mg-budget-cancel').classList.add('hidden');
+  };
+  document.getElementById('mg-rule-cat').addEventListener('change', fillRuleItems);
+  document.getElementById('mg-rule-save').onclick = saveRuleForm;
+  document.getElementById('mg-rule-cancel').onclick = () => fillRuleForm(null);
   document.getElementById('mg-search-btn').onclick = runManageSearch;
   document.getElementById('mg-search-clear').onclick = () => { document.getElementById('mg-search').value = ''; document.getElementById('mg-search-results').innerHTML = ''; };
   document.getElementById('mg-search').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); runManageSearch(); } });
