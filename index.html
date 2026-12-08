@@ -315,6 +315,8 @@
         <select id="mg-budget-cat"></select>
         <label class="field" for="mg-budget-amount">المبلغ (بوحدات عملة الأساس الكبرى)</label>
         <input id="mg-budget-amount" type="text" inputmode="decimal" dir="ltr" placeholder="مثال: 5000">
+        <label class="field" for="mg-budget-thresholds">نسب التنبيه % (افصل بينها بفاصلة — اتركها فارغة للافتراضي 80، 100)</label>
+        <input id="mg-budget-thresholds" type="text" inputmode="decimal" dir="ltr" placeholder="مثال: 50، 70، 90">
         <div class="row"><button id="mg-budget-save" type="button">حفظ الميزانية</button>
         <button id="mg-budget-cancel" type="button" class="secondary hidden">إلغاء التعديل</button></div>
       </div>
@@ -858,14 +860,15 @@ async function refreshHome() {
 /* ================= ميزانيات الشهر (v2) ================= */
 // شريط تقدم واحد لكل نوع: المصروف/الميزانية + النسبة.
 // أحمر عند ≥100%، كهرماني عند ≥80%، عادي دونها.
-function budgetBarClass(pct) { return pct >= 1 ? 'over' : (pct >= 0.8 ? 'warn' : ''); }
+function budgetBarClass(pct, warnAt) { var w = (warnAt == null ? 0.8 : warnAt); return pct >= 1 ? 'over' : (pct >= w ? 'warn' : ''); }
+function warnAtOf(thresholds) { return (thresholds && thresholds.length) ? Math.min.apply(null, thresholds) / 100 : 0.8; }
 function budgetBarsHTML(d) {
   if (!d) return '';
   const base = d.baseCurrency || state.baseCurrency;
   const rows = (d.progress || []).map(p => {
     const pct = p.pct != null ? p.pct : (p.budgetMinor ? p.spentMinor / p.budgetMinor : 0);
     const w = Math.min(100, Math.max(0, Math.round(pct * 100)));
-    return '<div class="bar-row"><div class="bar-label"><span>' + esc(p.category) + '</span><span>' + esc(fmtMoney(p.spentMinor, base)) + ' / ' + esc(fmtMoney(p.budgetMinor, base)) + ' · ' + fmtPct(pct) + '</span></div><div class="bar"><div class="' + budgetBarClass(pct) + '" style="width:' + w + '%"></div></div></div>';
+    return '<div class="bar-row"><div class="bar-label"><span>' + esc(p.category) + '</span><span>' + esc(fmtMoney(p.spentMinor, base)) + ' / ' + esc(fmtMoney(p.budgetMinor, base)) + ' · ' + fmtPct(pct) + '</span></div><div class="bar"><div class="' + budgetBarClass(pct, warnAtOf(p.thresholds)) + '" style="width:' + w + '%"></div></div></div>';
   }).join('');
   const unb = (d.unbudgeted || []).map(u =>
     '<div class="muted">بلا ميزانية: ' + esc(u.category) + ' — ' + esc(fmtMoney(u.spentMinor, base)) + '</div>').join('');
@@ -1403,12 +1406,14 @@ function renderBudgetsList() {
     const pct = pr ? (pr.pct != null ? pr.pct : (b.amountMinor ? spent / b.amountMinor : 0)) : 0;
     const div = document.createElement('div'); div.className = 'bar-row';
     div.innerHTML = '<div class="bar-label"><span>' + esc(b.category) + '</span><span>' + esc(fmtMoney(spent, state.baseCurrency)) + ' / ' + esc(fmtMoney(b.amountMinor, state.baseCurrency)) + ' · ' + fmtPct(pct) + '</span></div>' +
-      '<div class="bar"><div class="' + budgetBarClass(pct) + '" style="width:' + Math.min(100, Math.max(0, Math.round(pct * 100))) + '%"></div></div>' +
+      '<div class="bar"><div class="' + budgetBarClass(pct, warnAtOf(b.thresholds)) + '" style="width:' + Math.min(100, Math.max(0, Math.round(pct * 100))) + '%"></div></div>' +
+      '<div class="muted">التنبيه عند: ' + esc((b.thresholds || [80, 100]).map(function (t) { return t + '%'; }).join('، ')) + '</div>' +
       '<div class="actions" style="display:flex;gap:6px;margin-top:6px"><button type="button" class="small secondary" data-act="edit">تعديل</button><button type="button" class="small danger" data-act="del">حذف</button></div>';
     div.querySelector('[data-act="edit"]').onclick = () => {
       state.editingBudget = b.category;
       document.getElementById('mg-budget-cat').value = b.category;
       document.getElementById('mg-budget-amount').value = minorToText(b.amountMinor, state.baseCurrency);
+      document.getElementById('mg-budget-thresholds').value = (b.thresholds || [80, 100]).join('، ');
       document.getElementById('mg-budget-cancel').classList.remove('hidden');
       document.getElementById('mg-budget-amount').focus();
     };
@@ -1428,9 +1433,10 @@ async function saveBudgetForm() {
   if (!parsed.ok) { showAlertMsg('المبلغ غير صحيح.'); return; }
   try {
     // المبلغ نص بوحدات كبرى بعملة الأساس (§6.1: نص لا عدد عشري).
-    await api('setBudget', { category, month: state.currentMonth, amount: parsed.text });
+    await api('setBudget', { category, month: state.currentMonth, amount: parsed.text, thresholds: document.getElementById('mg-budget-thresholds').value });
     hapticSuccess(); toast('تم حفظ الميزانية.');
     document.getElementById('mg-budget-amount').value = '';
+    document.getElementById('mg-budget-thresholds').value = '';
     state.editingBudget = null;
     document.getElementById('mg-budget-cancel').classList.add('hidden');
     await loadBudgets();
@@ -1847,6 +1853,7 @@ function bindEvents() {
   document.getElementById('mg-budget-cancel').onclick = () => {
     state.editingBudget = null;
     document.getElementById('mg-budget-amount').value = '';
+    document.getElementById('mg-budget-thresholds').value = '';
     document.getElementById('mg-budget-cancel').classList.add('hidden');
   };
   document.getElementById('mg-rule-cat').addEventListener('change', fillRuleItems);
