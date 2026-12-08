@@ -670,9 +670,13 @@ function applyBootstrap(d) {
   state.fxStale = !!(s.fxStale || s.fx_stale);
   state.restatedAt = s.restatedAt || s.restated_at || null;
   state.isOwner = !!(d.isOwner || s.isOwner || d.owner);
-  if (s.ownerUserId || s.owner_user_id) {
+  if (s.ownerUserId || s.owner_user_id || s.ownerUserIds || s.owner_user_ids) {
     state.userId = userIdFromInitData();
-    if (state.userId && String(s.ownerUserId) === state.userId) state.isOwner = true;
+    const primary = s.ownerUserId || s.owner_user_id || '';
+    const extra = s.ownerUserIds || s.owner_user_ids || '';
+    const extraList = Array.isArray(extra) ? extra : String(extra).split(',');
+    if (state.userId && ((primary && String(primary).trim() === state.userId) ||
+        extraList.map(x => String(x).trim()).indexOf(state.userId) !== -1)) state.isOwner = true;
   }
   state.categories = (d.categories || s.categories || []).map(c => typeof c === 'string' ? { name: c, group: 'رغبات' } : { name: c.name, group: c.group || 'رغبات' });
   state.items = (d.items || []).map(i => typeof i === 'string' ? { name: i, category: '' } : { name: i.name, category: i.category || i.categoryName || '' });
@@ -752,9 +756,13 @@ async function bootstrap() {
     try {
       const full = await api('getSettings', {});
       state.settingsFull = full;
-      if (full && (full.ownerUserId || full.owner_user_id)) {
+      if (full) {
         const uid = userIdFromInitData();
-        if (uid && String(full.ownerUserId || full.owner_user_id).trim() === uid) state.isOwner = true;
+        const primary = full.ownerUserId || full.owner_user_id || '';
+        const extra = full.ownerUserIds || full.owner_user_ids || '';
+        const extraList = Array.isArray(extra) ? extra : String(extra).split(',');
+        if (uid && ((primary && String(primary).trim() === uid) ||
+            extraList.map(x => String(x).trim()).indexOf(uid) !== -1)) state.isOwner = true;
       }
     } catch (e) { /* تُعاد المحاولة من شاشة الإعدادات؛ غير المالك يبقى كما هو */ }
     loading.classList.add('hidden');
@@ -1263,6 +1271,11 @@ async function renderSettings() {
   const s = full || state.settings || {};
   const allowed = (s.allowedUserIds || s.allowed_user_ids || '');
   const allowedList = String(allowed).split(',').map(x => x.trim()).filter(Boolean);
+  // المالكون (v1.0.2): الأساسي + الإضافيون؛ الإضافي يعدّل كل ما يعدّله الأساسي.
+  const primaryOwner = String(s.ownerUserId || s.owner_user_id || '').trim();
+  const extraOwnersRaw = s.ownerUserIds || s.owner_user_ids || '';
+  const extraOwners = (Array.isArray(extraOwnersRaw) ? extraOwnersRaw : String(extraOwnersRaw).split(',')).map(x => String(x).trim()).filter(Boolean);
+  const ownersList = (primaryOwner ? [primaryOwner] : []).concat(extraOwners);
   const base = state.baseCurrency;
   let html = '';
   html += '<div class="inline-form"><h3>اسم الأسرة</h3>' +
@@ -1274,6 +1287,12 @@ async function renderSettings() {
     '<p class="muted">تغيير عملة الأساس يبدّل عملة عرض الإجماليات فقط: كل قيد يحتفظ بمبلغه وعملته الأصلية وسعر صرفه المثبَّت، وتُعاد حساب المبالغ المحوَّلة فقط بأسعار تواريخ القيود (§6.4).</p>' +
     (state.isOwner ? '<div class="row"><button id="st-base-save" type="button">تغيير عملة الأساس</button></div>' : '') + '</div>';
   if (state.restatedAt) html += '<div class="banner">أُعيد حساب الإجماليات بعملة الأساس الجديدة وفق أسعار ' + esc(fmtDate(String(state.restatedAt).slice(0, 10))) + '.</div>';
+  html += '<div class="inline-form"><h3>المالكون</h3>' +
+    '<p class="muted">المالك الإضافي يعدّل كل ما يعدّله المالك الأساسي. المالك الأساسي لا يُزال من التطبيق؛ ونقله يدوي من الشيت.</p>' +
+    (ownersList.length ? ownersList.map(id =>
+      '<div class="entry"><div><div class="t" dir="ltr">' + esc(id) + '</div><div class="muted">' + (id === primaryOwner ? 'المالك الأساسي' : 'مالك إضافي') + '</div></div>' +
+      (state.isOwner && id !== primaryOwner ? '<button type="button" class="small danger" data-remove-owner="' + esc(id) + '">حذف</button>' : '') + '</div>').join('') : '<div class="empty">لا يوجد مالك معرّف.</div>') +
+    (state.isOwner ? '<label class="field" for="st-add-owner">إضافة مالك</label><input id="st-add-owner" type="text" inputmode="numeric" dir="ltr" placeholder="123456789"><div class="row"><button id="st-add-owner-save" type="button">إضافة</button></div>' : '') + '</div>';
   html += '<div class="inline-form"><h3>قائمة السماح (معرّفات تليجرام)</h3>' +
     (allowedList.length ? allowedList.map(id =>
       '<div class="entry"><div><div class="t" dir="ltr">' + esc(id) + '</div></div>' +
@@ -1283,7 +1302,7 @@ async function renderSettings() {
     '<p>آخر سعر: ' + (state.fxSnapshotDate ? esc(fmtDate(state.fxSnapshotDate)) : '—') + '</p>' +
     (state.fxStale ? '<p class="negative">السعر قديم (أقدم من 3 أيام عمل) — الإدخال مسموح بالسعر المخزَّن.</p>' : '<p class="muted">الأسعار محدَّثة.</p>') +
     (state.isOwner ? '<div class="row"><button id="st-refresh-fx" type="button" class="secondary">تحديث الأسعار الآن</button></div>' : '') + '</div>';
-  if (!state.isOwner) html += '<p class="muted">أقسام المالك (تغيير الاسم وعملة الأساس وقائمة السماح وتحديث الأسعار) للعرض فقط لغير المالك.</p>';
+  if (!state.isOwner) html += '<p class="muted">أقسام المالك (تغيير الاسم وعملة الأساس وإدارة المالكين وقائمة السماح وتحديث الأسعار) للعرض فقط لغير المالك.</p>';
   body.innerHTML = html;
   if (state.isOwner) {
     document.getElementById('st-name-save').onclick = async () => {
@@ -1315,6 +1334,26 @@ async function renderSettings() {
       try { const r = await api('updateSettings', { allowedUserIds: next.join(',') }); state.settingsFull = r; toast('تمت إضافة المعرّف.'); renderSettings(); }
       catch (e) { showAlertMsg(errMessage(e)); }
     };
+    const addOwnerBtn = document.getElementById('st-add-owner-save');
+    if (addOwnerBtn) addOwnerBtn.onclick = async () => {
+      const id = document.getElementById('st-add-owner').value.trim();
+      if (!/^\d+$/.test(id)) { showAlertMsg('اكتب معرّفًا رقميًا صحيحًا.'); return; }
+      if (id === primaryOwner) { showAlertMsg('هذا هو المالك الأساسي أصلًا.'); return; }
+      if (extraOwners.indexOf(id) !== -1) { showAlertMsg('هذا المعرّف مالك إضافي أصلًا.'); return; }
+      const next = extraOwners.concat([id]);
+      try { const r = await api('updateSettings', { ownerUserIds: next.join(',') }); state.settingsFull = r; toast('تمت إضافة المالك.'); renderSettings(); }
+      catch (e) { showAlertMsg(errMessage(e)); }
+    };
+    body.querySelectorAll('[data-remove-owner]').forEach(b => {
+      b.onclick = async () => {
+        const id = b.dataset.removeOwner;
+        const ok = await showConfirmMsg('حذف المالك الإضافي ' + id + '؟ سيبقى في قائمة السماح كمستخدم عادي.');
+        if (!ok) return;
+        const next = extraOwners.filter(x => x !== id);
+        try { const r = await api('updateSettings', { ownerUserIds: next.join(',') }); state.settingsFull = r; toast('تم حذف المالك.'); renderSettings(); }
+        catch (e) { showAlertMsg(errMessage(e)); }
+      };
+    });
     body.querySelectorAll('[data-remove]').forEach(b => {
       b.onclick = async () => {
         const id = b.dataset.remove;
