@@ -90,11 +90,6 @@
   .bar { height: 10px; border-radius: 6px; background: #F0E7D8; overflow: hidden; margin-top: 10px; }
   .bar > div { height: 100%; border-radius: 6px; background: linear-gradient(90deg, #2D6A4F, #74A98A); }
 
-  .target-empty { text-align: center; padding: 6px 4px 2px; }
-  .target-empty .big-ico {
-    width: 56px; height: 56px; margin: 0 auto 8px; border-radius: 50%;
-    background: #FDF3DC; display: flex; align-items: center; justify-content: center;
-  }
   .btn {
     display: inline-block; margin-top: 10px; padding: 10px 22px; border-radius: 999px;
     background: #2D6A4F; color: #fff; font-weight: 700; font-size: 15px; border: none;
@@ -123,6 +118,7 @@
   }
   .entry .ico.green { background: #E3EFE7; color: #2D6A4F; }
   .entry .ico.terra { background: #FBE9E2; color: #C05B3C; }
+  .entry .ico.teal { background: #E0EEF0; color: #2F6B7A; }
   .entry .t { font-weight: 700; font-size: 15px; }
   .entry .m { font-size: 12px; color: #8A7D6D; }
   .entry .amt { margin-inline-start: auto; font-weight: 800; white-space: nowrap; }
@@ -137,7 +133,6 @@
   .quick-actions .add-exp { background: #2D6A4F; color: #fff; box-shadow: 0 6px 16px rgba(45, 106, 79, .3); }
   .quick-actions .add-inc { background: #FFF; color: #1B4332; border: 1.5px solid #2D6A4F; }
 
-  /* التقرير: أشرطة الأنواع */
   .cat-bar { padding: 10px 0; border-bottom: 1px solid #F5EEE0; }
   .cat-bar:last-child { border-bottom: none; }
   .cat-bar .top { display: flex; justify-content: space-between; font-size: 14px; }
@@ -152,7 +147,6 @@
   .stat .l { font-size: 12px; color: #8A7D6D; }
   .stat .v { font-size: 19px; font-weight: 800; color: #1B4332; }
 
-  /* السنة: جدول المصفوفة */
   .table-wrap { overflow-x: auto; border-radius: 16px; border: 1px solid #F0E7D8; background: #fff; }
   table.matrix { border-collapse: collapse; width: 100%; font-size: 14px; min-width: 340px; }
   table.matrix th, table.matrix td { padding: 9px 10px; border-bottom: 1px solid #F5EEE0; text-align: center; white-space: nowrap; }
@@ -161,7 +155,6 @@
   table.matrix td.neg { color: #C05B3C; }
   table.matrix td.pos { color: #2D6A4F; }
 
-  /* الإدارة والإعدادات: صفوف */
   .row-list { padding: 2px 0; }
   .mrow { display: flex; align-items: center; gap: 10px; padding: 12px 2px; border-bottom: 1px solid #F5EEE0; }
   .mrow:last-child { border-bottom: none; }
@@ -185,7 +178,6 @@
   .set-row .v { color: #8A7D6D; font-size: 14px; text-align: left; }
   .empty-note { text-align: center; color: #8A7D6D; font-size: 14px; padding: 18px 10px; }
 
-  /* إضافة قيد */
   .back-btn {
     background: none; border: none; font: inherit; font-weight: 700; color: #1B4332;
     padding: 4px 0 10px; cursor: pointer; font-size: 15px;
@@ -237,14 +229,14 @@
 </head>
 <body>
 <div class="phone">
-  <div class="mock-banner">معاينة تصميم — كل الشاشات · بيانات ديسمبر الحقيقية · ليست التطبيق الحقيقي</div>
+  <div class="mock-banner">معاينة تصميم — كل الشاشات · بيانات وهمية للعرض · ليست التطبيق الحقيقي</div>
 
   <header class="app-header">
     <div>
-      <h1>أسرتنا</h1>
+      <h1>أسرة أحمد</h1>
       <div class="sub">ديسمبر 2026 · عملة الأساس: EGP</div>
     </div>
-    <div class="avatar">م</div>
+    <div class="avatar">أ</div>
   </header>
 
   <main>
@@ -252,37 +244,37 @@
     <section id="screen-home" class="screen active">
       <div class="hero">
         <div class="label">الفائض هذا الشهر</div>
-        <div class="big">3,222 <small>EGP</small></div>
+        <div class="big">7,600 <small>EGP</small></div>
         <div class="split">
-          <div><div class="l">الدخل</div><div class="v">11,260</div></div>
-          <div><div class="l">المصروفات</div><div class="v out">8,038</div></div>
-          <div><div class="l">اليوم</div><div class="v">6,550</div></div>
+          <div><div class="l">الدخل</div><div class="v">14,000</div></div>
+          <div><div class="l">المصروفات</div><div class="v out">6,400</div></div>
+          <div><div class="l">اليوم</div><div class="v">300</div></div>
         </div>
       </div>
 
       <div class="chips">
-        <div class="chip"><div class="l">معدل الفائض</div><div class="v">28.6%</div><div class="hint">من الدخل</div></div>
-        <div class="chip"><div class="l">معدل الادخار</div><div class="v zero">0%</div><div class="hint">بلا ادخار مسجَّل</div></div>
+        <div class="chip"><div class="l">معدل الفائض</div><div class="v">54.3%</div><div class="hint">من الدخل</div></div>
+        <div class="chip"><div class="l">معدل الادخار</div><div class="v">10.7%</div><div class="hint">ادخار واستثمار</div></div>
       </div>
 
       <h3>هدف الادخار الشهري</h3>
-      <div class="card target-empty">
-        <div class="big-ico">
-          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#D99A2B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+      <div class="card">
+        <div class="pace">
+          <div><div style="font-weight:700">1,500 من 2,000</div><div class="muted">معدل الادخار 10.7%</div></div>
+          <div class="v" style="color:#2D6A4F">75%</div>
         </div>
-        <div style="font-weight:700">لم تحددي هدفًا بعد</div>
-        <div class="muted">حددي مبلغًا شهريًا، وسنحسب معكِ تقدمكِ ونبهكِ عند بلوغه.</div>
-        <button class="btn" type="button">حددي هدفكِ</button>
+        <div class="bar"><div style="width:75%"></div></div>
+        <div class="muted" style="margin-top:6px">بقي 500 لبلوغ هدف ديسمبر.</div>
       </div>
 
       <h3>وتيرة الإنفاق</h3>
       <div class="card">
         <div class="pace">
-          <div><div style="font-weight:700">المتوقع نهاية الشهر</div><div class="muted">متوسط يومي 380 · تقدير أولي</div></div>
-          <div class="v">16,772</div>
+          <div><div style="font-weight:700">المتوقع نهاية الشهر</div><div class="muted">متوسط يومي 363 · تقدير أولي</div></div>
+          <div class="v">14,738</div>
         </div>
         <div class="bar"><div style="width:100%"></div></div>
-        <div class="muted" style="margin-top:6px">أعلى من دخل الشهر 11,260 — راجعي المصروفات المتغيرة.</div>
+        <div class="muted" style="margin-top:6px">أعلى من دخل الشهر 14,000 بقليل — راجعي المصروفات المتغيرة.</div>
       </div>
 
       <h3>تقسيم 50/30/20 · ديسمبر</h3>
@@ -291,19 +283,21 @@
           <svg class="donut" width="128" height="128" viewBox="0 0 128 128">
             <circle cx="64" cy="64" r="54" fill="none" stroke="#F0E7D8" stroke-width="16"/>
             <circle cx="64" cy="64" r="54" fill="none" stroke="#2D6A4F" stroke-width="16"
-              stroke-dasharray="328.7 339.3" transform="rotate(-90 64 64)" stroke-linecap="round"/>
+              stroke-dasharray="251.8 339.3" transform="rotate(-90 64 64)" stroke-linecap="round"/>
             <circle cx="64" cy="64" r="54" fill="none" stroke="#D99A2B" stroke-width="16"
-              stroke-dasharray="10.6 328.7" stroke-dashoffset="-328.7" transform="rotate(-90 64 64)" stroke-linecap="round"/>
-            <text x="64" y="60" text-anchor="middle" font-size="15" font-weight="700" fill="#2A2320">8,038</text>
+              stroke-dasharray="7.8 331.5" stroke-dashoffset="-251.8" transform="rotate(-90 64 64)" stroke-linecap="round"/>
+            <circle cx="64" cy="64" r="54" fill="none" stroke="#7FB3A3" stroke-width="16"
+              stroke-dasharray="79.7 259.6" stroke-dashoffset="-259.6" transform="rotate(-90 64 64)" stroke-linecap="round"/>
+            <text x="64" y="60" text-anchor="middle" font-size="15" font-weight="700" fill="#2A2320">6,400</text>
             <text x="64" y="78" text-anchor="middle" font-size="11" fill="#8A7D6D">مصروفات الشهر</text>
           </svg>
           <div class="donut-legend">
-            <div class="legend-row"><span class="dot" style="background:#2D6A4F"></span>احتياجات<span class="pct">96.9%</span><span class="amt">7,788</span></div>
-            <div class="legend-row"><span class="dot" style="background:#D99A2B"></span>رغبات<span class="pct">3.1%</span><span class="amt">250</span></div>
-            <div class="legend-row"><span class="dot" style="background:#7FB3A3"></span>ادخار<span class="pct">0%</span><span class="amt">0</span></div>
+            <div class="legend-row"><span class="dot" style="background:#2D6A4F"></span>احتياجات<span class="pct">74.2%</span><span class="amt">4,750</span></div>
+            <div class="legend-row"><span class="dot" style="background:#D99A2B"></span>رغبات<span class="pct">2.3%</span><span class="amt">150</span></div>
+            <div class="legend-row"><span class="dot" style="background:#7FB3A3"></span>ادخار<span class="pct">23.5%</span><span class="amt">1,500</span></div>
           </div>
         </div>
-        <div class="muted" style="margin-top:8px">المستهدف 50/30/20 — الاحتياجات أعلى من المستهدف هذا الشهر.</div>
+        <div class="muted" style="margin-top:8px">المستهدف 50/30/20 — الادخار أعلى من المستهدف هذا الشهر.</div>
       </div>
 
       <div class="quick-actions">
@@ -314,29 +308,44 @@
       <h3>أحدث القيود</h3>
       <div class="card" style="padding:4px 16px">
         <div class="entry">
-          <div class="ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg></div>
-          <div><div class="t">الإيجار</div><div class="m">السكن · 8 ديسمبر</div></div>
-          <div class="amt expense">−5,000</div>
+          <div class="ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l1.5-5h15L21 9M3 9h18M3 9v11h18V9M9 20v-6h6v6"/></svg></div>
+          <div><div class="t">خضروات</div><div class="m">الغذاء · 8 ديسمبر</div></div>
+          <div class="amt expense">−180</div>
         </div>
         <div class="entry">
-          <div class="ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V6a2 2 0 0 1 2-2h13v13H6a2 2 0 0 0-2 2zm0 0a2 2 0 0 0 2 2h13"/></svg></div>
-          <div><div class="t">دورات ثقافية</div><div class="m">التعليم · 8 ديسمبر</div></div>
-          <div class="amt expense">−750</div>
+          <div class="ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M3 10h18M7 21a2 2 0 1 0 0-4 2 2 0 0 0 0 4zm10 0a2 2 0 1 0 0-4 2 2 0 0 0 0 4z"/></svg></div>
+          <div><div class="t">مواصلات</div><div class="m">المواصلات · 8 ديسمبر</div></div>
+          <div class="amt expense">−120</div>
         </div>
         <div class="entry">
           <div class="ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12a10 10 0 0 1 14 0M8 15a6 6 0 0 1 8 0"/><circle cx="12" cy="18" r="1" fill="currentColor"/></svg></div>
-          <div><div class="t">الإنترنت المنزلي</div><div class="m">الاتصالات · 8 ديسمبر</div></div>
-          <div class="amt expense">−743</div>
+          <div><div class="t">الإنترنت المنزلي</div><div class="m">الاتصالات · 6 ديسمبر</div></div>
+          <div class="amt expense">−350</div>
         </div>
         <div class="entry">
-          <div class="ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12v8H4v-8M2 7h20v5H2zM12 7v13M12 7s-1.5-4-4.5-4C5 3 4 5 5.5 7H12zM12 7s1.5-4 4.5-4C19 3 20 5 18.5 7H12z"/></svg></div>
-          <div><div class="t">هدايا</div><div class="m">8 ديسمبر</div></div>
-          <div class="amt expense">−250</div>
+          <div class="ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V6a2 2 0 0 1 2-2h13v13H6a2 2 0 0 0-2 2zm0 0a2 2 0 0 0 2 2h13"/></svg></div>
+          <div><div class="t">دورة لغة إنجليزية</div><div class="m">التعليم · 5 ديسمبر</div></div>
+          <div class="amt expense">−600</div>
+        </div>
+        <div class="entry">
+          <div class="ico green"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 12h.01M18 12h.01"/></svg></div>
+          <div><div class="t">عمل حر</div><div class="m">عمل حر · 5 ديسمبر</div></div>
+          <div class="amt income">+2,000</div>
+        </div>
+        <div class="entry">
+          <div class="ico teal"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1" fill="currentColor"/></svg></div>
+          <div><div class="t">ادخار شهري</div><div class="m">الادخار والاستثمار · 3 ديسمبر</div></div>
+          <div class="amt expense">−1,500</div>
+        </div>
+        <div class="entry">
+          <div class="ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg></div>
+          <div><div class="t">الإيجار</div><div class="m">السكن · 1 ديسمبر</div></div>
+          <div class="amt expense">−3,500</div>
         </div>
         <div class="entry">
           <div class="ico green"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 12h.01M18 12h.01"/></svg></div>
           <div><div class="t">راتب شهر نوفمبر</div><div class="m">راتب · 1 ديسمبر</div></div>
-          <div class="amt income">+11,260</div>
+          <div class="amt income">+12,000</div>
         </div>
       </div>
     </section>
@@ -344,29 +353,31 @@
     <!-- ============ التقرير ============ -->
     <section id="screen-report" class="screen">
       <div class="stat-grid">
-        <div class="stat"><div class="l">الدخل</div><div class="v">11,260</div></div>
-        <div class="stat"><div class="l">المصروفات</div><div class="v" style="color:#C05B3C">8,038</div></div>
-        <div class="stat"><div class="l">الفائض</div><div class="v">3,222</div></div>
-        <div class="stat"><div class="l">معدل الفائض</div><div class="v">28.6%</div></div>
-        <div class="stat"><div class="l">معدل الادخار</div><div class="v" style="color:#C05B3C">0%</div></div>
-        <div class="stat"><div class="l">متوسط يومي</div><div class="v">1,005</div></div>
-        <div class="stat"><div class="l">أكبر مصروف</div><div class="v" style="font-size:16px">الإيجار · 5,000</div></div>
-        <div class="stat"><div class="l">أكثر يوم تكلفة</div><div class="v" style="font-size:16px">8 ديسمبر · 6,550</div></div>
+        <div class="stat"><div class="l">الدخل</div><div class="v">14,000</div></div>
+        <div class="stat"><div class="l">المصروفات</div><div class="v" style="color:#C05B3C">6,400</div></div>
+        <div class="stat"><div class="l">الفائض</div><div class="v">7,600</div></div>
+        <div class="stat"><div class="l">معدل الفائض</div><div class="v">54.3%</div></div>
+        <div class="stat"><div class="l">معدل الادخار</div><div class="v">10.7%</div></div>
+        <div class="stat"><div class="l">متوسط يومي</div><div class="v">800</div></div>
+        <div class="stat"><div class="l">أكبر مصروف</div><div class="v" style="font-size:16px">الإيجار · 3,500</div></div>
+        <div class="stat"><div class="l">أكثر يوم تكلفة</div><div class="v" style="font-size:16px">1 ديسمبر · 3,500</div></div>
       </div>
 
       <h3>المصروفات حسب النوع</h3>
       <div class="card" style="padding:6px 16px">
-        <div class="cat-bar"><div class="top"><span class="n">السكن</span><span><span class="p">62.2% · </span><span class="a">5,000</span></span></div><div class="bar"><div style="width:62.2%"></div></div></div>
-        <div class="cat-bar"><div class="top"><span class="n">التعليم</span><span><span class="p">18.7% · </span><span class="a">1,500</span></span></div><div class="bar"><div style="width:18.7%"></div></div></div>
-        <div class="cat-bar"><div class="top"><span class="n">الاتصالات</span><span><span class="p">9.6% · </span><span class="a">768</span></span></div><div class="bar"><div style="width:9.6%"></div></div></div>
-        <div class="cat-bar"><div class="top"><span class="n">العناية المنزلية</span><span><span class="p">5.8% · </span><span class="a">470</span></span></div><div class="bar"><div style="width:5.8%"></div></div></div>
-        <div class="cat-bar"><div class="top"><span class="n">هدايا</span><span><span class="p">3.1% · </span><span class="a">250</span></span></div><div class="bar"><div style="width:3.1%"></div></div></div>
-        <div class="cat-bar"><div class="top"><span class="n">الغذاء</span><span><span class="p">0.6% · </span><span class="a">50</span></span></div><div class="bar"><div style="width:0.6%"></div></div></div>
+        <div class="cat-bar"><div class="top"><span class="n">السكن</span><span><span class="p">54.7% · </span><span class="a">3,500</span></span></div><div class="bar"><div style="width:54.7%"></div></div></div>
+        <div class="cat-bar"><div class="top"><span class="n">الادخار والاستثمار</span><span><span class="p">23.4% · </span><span class="a">1,500</span></span></div><div class="bar"><div style="width:23.4%"></div></div></div>
+        <div class="cat-bar"><div class="top"><span class="n">التعليم</span><span><span class="p">9.4% · </span><span class="a">600</span></span></div><div class="bar"><div style="width:9.4%"></div></div></div>
+        <div class="cat-bar"><div class="top"><span class="n">الاتصالات</span><span><span class="p">5.5% · </span><span class="a">350</span></span></div><div class="bar"><div style="width:5.5%"></div></div></div>
+        <div class="cat-bar"><div class="top"><span class="n">الغذاء</span><span><span class="p">2.8% · </span><span class="a">180</span></span></div><div class="bar"><div style="width:2.8%"></div></div></div>
+        <div class="cat-bar"><div class="top"><span class="n">الكماليات</span><span><span class="p">2.3% · </span><span class="a">150</span></span></div><div class="bar"><div style="width:2.3%"></div></div></div>
+        <div class="cat-bar"><div class="top"><span class="n">المواصلات</span><span><span class="p">1.9% · </span><span class="a">120</span></span></div><div class="bar"><div style="width:1.9%"></div></div></div>
       </div>
 
       <h3>الدخل حسب المصدر</h3>
       <div class="card" style="padding:6px 16px">
-        <div class="cat-bar"><div class="top"><span class="n">راتب</span><span><span class="p">100% · </span><span class="a">11,260</span></span></div><div class="bar"><div style="width:100%"></div></div></div>
+        <div class="cat-bar"><div class="top"><span class="n">راتب</span><span><span class="p">85.7% · </span><span class="a">12,000</span></span></div><div class="bar"><div style="width:85.7%"></div></div></div>
+        <div class="cat-bar"><div class="top"><span class="n">عمل حر</span><span><span class="p">14.3% · </span><span class="a">2,000</span></span></div><div class="bar"><div style="width:14.3%"></div></div></div>
       </div>
 
       <h3>تقسيم 50/30/20 · ديسمبر</h3>
@@ -375,16 +386,18 @@
           <svg class="donut" width="128" height="128" viewBox="0 0 128 128">
             <circle cx="64" cy="64" r="54" fill="none" stroke="#F0E7D8" stroke-width="16"/>
             <circle cx="64" cy="64" r="54" fill="none" stroke="#2D6A4F" stroke-width="16"
-              stroke-dasharray="328.7 339.3" transform="rotate(-90 64 64)" stroke-linecap="round"/>
+              stroke-dasharray="251.8 339.3" transform="rotate(-90 64 64)" stroke-linecap="round"/>
             <circle cx="64" cy="64" r="54" fill="none" stroke="#D99A2B" stroke-width="16"
-              stroke-dasharray="10.6 328.7" stroke-dashoffset="-328.7" transform="rotate(-90 64 64)" stroke-linecap="round"/>
-            <text x="64" y="60" text-anchor="middle" font-size="15" font-weight="700" fill="#2A2320">8,038</text>
+              stroke-dasharray="7.8 331.5" stroke-dashoffset="-251.8" transform="rotate(-90 64 64)" stroke-linecap="round"/>
+            <circle cx="64" cy="64" r="54" fill="none" stroke="#7FB3A3" stroke-width="16"
+              stroke-dasharray="79.7 259.6" stroke-dashoffset="-259.6" transform="rotate(-90 64 64)" stroke-linecap="round"/>
+            <text x="64" y="60" text-anchor="middle" font-size="15" font-weight="700" fill="#2A2320">6,400</text>
             <text x="64" y="78" text-anchor="middle" font-size="11" fill="#8A7D6D">مصروفات الشهر</text>
           </svg>
           <div class="donut-legend">
-            <div class="legend-row"><span class="dot" style="background:#2D6A4F"></span>احتياجات<span class="pct">96.9%</span><span class="amt">7,788</span></div>
-            <div class="legend-row"><span class="dot" style="background:#D99A2B"></span>رغبات<span class="pct">3.1%</span><span class="amt">250</span></div>
-            <div class="legend-row"><span class="dot" style="background:#7FB3A3"></span>ادخار<span class="pct">0%</span><span class="amt">0</span></div>
+            <div class="legend-row"><span class="dot" style="background:#2D6A4F"></span>احتياجات<span class="pct">74.2%</span><span class="amt">4,750</span></div>
+            <div class="legend-row"><span class="dot" style="background:#D99A2B"></span>رغبات<span class="pct">2.3%</span><span class="amt">150</span></div>
+            <div class="legend-row"><span class="dot" style="background:#7FB3A3"></span>ادخار<span class="pct">23.5%</span><span class="amt">1,500</span></div>
           </div>
         </div>
       </div>
@@ -398,12 +411,12 @@
       <div class="table-wrap">
         <table class="matrix">
           <tr><th>الشهر</th><th>الدخل</th><th>المصروفات</th><th>الفائض</th></tr>
-          <tr><td>أغسطس</td><td>13,000</td><td>12,803</td><td class="pos">197</td></tr>
-          <tr><td>سبتمبر</td><td>13,000</td><td>14,422</td><td class="neg">−1,422</td></tr>
-          <tr><td>أكتوبر</td><td>13,000</td><td>14,112</td><td class="neg">−1,112</td></tr>
-          <tr><td>نوفمبر</td><td colspan="3" style="color:#8A7D6D">بلا بيانات بعد</td></tr>
-          <tr><td>ديسمبر</td><td>11,260</td><td>8,038</td><td class="pos">3,222</td></tr>
-          <tr class="total"><td>الإجمالي</td><td>50,260</td><td>49,375</td><td>885</td></tr>
+          <tr><td>أغسطس</td><td>12,000</td><td>10,500</td><td class="pos">1,500</td></tr>
+          <tr><td>سبتمبر</td><td>12,000</td><td>11,200</td><td class="pos">800</td></tr>
+          <tr><td>أكتوبر</td><td>13,000</td><td>12,800</td><td class="pos">200</td></tr>
+          <tr><td>نوفمبر</td><td>12,500</td><td>11,900</td><td class="pos">600</td></tr>
+          <tr><td>ديسمبر</td><td>14,000</td><td>6,400</td><td class="pos">7,600</td></tr>
+          <tr class="total"><td>الإجمالي</td><td>63,500</td><td>52,800</td><td>10,700</td></tr>
         </table>
       </div>
 
@@ -413,19 +426,21 @@
           <svg class="donut" width="128" height="128" viewBox="0 0 128 128">
             <circle cx="64" cy="64" r="54" fill="none" stroke="#F0E7D8" stroke-width="16"/>
             <circle cx="64" cy="64" r="54" fill="none" stroke="#2D6A4F" stroke-width="16"
-              stroke-dasharray="328.7 339.3" transform="rotate(-90 64 64)" stroke-linecap="round"/>
+              stroke-dasharray="244.3 339.3" transform="rotate(-90 64 64)" stroke-linecap="round"/>
             <circle cx="64" cy="64" r="54" fill="none" stroke="#D99A2B" stroke-width="16"
-              stroke-dasharray="10.6 328.7" stroke-dashoffset="-328.7" transform="rotate(-90 64 64)" stroke-linecap="round"/>
-            <text x="64" y="60" text-anchor="middle" font-size="15" font-weight="700" fill="#2A2320">8,038</text>
-            <text x="64" y="78" text-anchor="middle" font-size="11" fill="#8A7D6D">مصروفات ديسمبر</text>
+              stroke-dasharray="43.8 295.5" stroke-dashoffset="-244.3" transform="rotate(-90 64 64)" stroke-linecap="round"/>
+            <circle cx="64" cy="64" r="54" fill="none" stroke="#7FB3A3" stroke-width="16"
+              stroke-dasharray="51.2 288.1" stroke-dashoffset="-288.1" transform="rotate(-90 64 64)" stroke-linecap="round"/>
+            <text x="64" y="60" text-anchor="middle" font-size="15" font-weight="700" fill="#2A2320">52,800</text>
+            <text x="64" y="78" text-anchor="middle" font-size="11" fill="#8A7D6D">مصروفات السنة</text>
           </svg>
           <div class="donut-legend">
-            <div class="legend-row"><span class="dot" style="background:#2D6A4F"></span>احتياجات<span class="pct">96.9%</span><span class="amt">7,788</span></div>
-            <div class="legend-row"><span class="dot" style="background:#D99A2B"></span>رغبات<span class="pct">3.1%</span><span class="amt">250</span></div>
-            <div class="legend-row"><span class="dot" style="background:#7FB3A3"></span>ادخار<span class="pct">0%</span><span class="amt">0</span></div>
+            <div class="legend-row"><span class="dot" style="background:#2D6A4F"></span>احتياجات<span class="pct">72.0%</span><span class="amt">38,000</span></div>
+            <div class="legend-row"><span class="dot" style="background:#D99A2B"></span>رغبات<span class="pct">12.9%</span><span class="amt">6,800</span></div>
+            <div class="legend-row"><span class="dot" style="background:#7FB3A3"></span>ادخار<span class="pct">15.1%</span><span class="amt">8,000</span></div>
           </div>
         </div>
-        <div class="muted" style="margin-top:8px">مثال من بيانات ديسمبر — التقسيم السنوي الكامل يظهر مع اكتمال الأشهر.</div>
+        <div class="muted" style="margin-top:8px">من إجمالي مصروفات السنة 52,800 — المستهدف 50/30/20.</div>
       </div>
     </section>
 
@@ -435,34 +450,36 @@
       <h3 style="margin-top:4px">الأنواع</h3>
       <div class="card row-list" style="padding:4px 16px">
         <div class="mrow"><div><div class="t">السكن</div><div class="m">بند واحد · الإيجار</div></div><div class="end"><span class="tag needs">احتياجات</span></div></div>
-        <div class="mrow"><div><div class="t">الغذاء</div><div class="m">12 بندًا · خضروات، فول…</div></div><div class="end"><span class="tag needs">احتياجات</span></div></div>
-        <div class="mrow"><div><div class="t">التعليم</div><div class="m">بندان · دورات ثقافية…</div></div><div class="end"><span class="tag needs">احتياجات</span></div></div>
+        <div class="mrow"><div><div class="t">الغذاء</div><div class="m">8 بنود · خضروات، فول…</div></div><div class="end"><span class="tag needs">احتياجات</span></div></div>
+        <div class="mrow"><div><div class="t">التعليم</div><div class="m">بند واحد · دورة لغة</div></div><div class="end"><span class="tag needs">احتياجات</span></div></div>
         <div class="mrow"><div><div class="t">الاتصالات</div><div class="m">بندان · الإنترنت…</div></div><div class="end"><span class="tag needs">احتياجات</span></div></div>
-        <div class="mrow"><div><div class="t">الكماليات</div><div class="m">3 بنود · هدايا…</div></div><div class="end"><span class="tag wants">رغبات</span></div></div>
-        <div class="mrow"><div><div class="t">الادخار والاستثمار</div><div class="m">بلا بنود مسجلة بعد</div></div><div class="end"><span class="tag savings">ادخار</span></div></div>
+        <div class="mrow"><div><div class="t">الكماليات</div><div class="m">بندان · هدية…</div></div><div class="end"><span class="tag wants">رغبات</span></div></div>
+        <div class="mrow"><div><div class="t">الادخار والاستثمار</div><div class="m">بند واحد · ادخار شهري</div></div><div class="end"><span class="tag savings">ادخار</span></div></div>
       </div>
       <div style="margin-top:12px"><button class="btn ghost wide" type="button">+ إضافة نوع جديد</button></div>
 
       <h3>ميزانيات الشهر</h3>
-      <div class="card row-list" style="padding:4px 16px">
-        <div class="mrow"><div><div class="t">السكن</div><div class="m">صُرف 5,000 هذا الشهر</div></div><div class="end"><span class="tag none">بلا ميزانية</span></div></div>
-        <div class="mrow"><div><div class="t">الغذاء</div><div class="m">صُرف 50 هذا الشهر</div></div><div class="end"><span class="tag none">بلا ميزانية</span></div></div>
+      <div class="card" style="padding:6px 16px">
+        <div class="cat-bar"><div class="top"><span class="n">السكن</span><span><span class="p">87.5% · </span><span class="a">3,500 / 4,000</span></span></div><div class="bar"><div style="width:87.5%;background:#D99A2B"></div></div></div>
+        <div class="cat-bar"><div class="top"><span class="n">الغذاء</span><span><span class="p">18% · </span><span class="a">180 / 1,000</span></span></div><div class="bar"><div style="width:18%"></div></div></div>
       </div>
       <div style="margin-top:12px"><button class="btn ghost wide" type="button">+ تحديد ميزانية</button></div>
 
       <h3>القيود المتكررة</h3>
-      <div class="card"><div class="empty-note">لا قواعد متكررة بعد — أضيفي قاعدة كالإيجار الشهري، وسيُنشئها التطبيق تلقائيًا.</div></div>
+      <div class="card row-list" style="padding:4px 16px">
+        <div class="mrow"><div><div class="t">الإيجار</div><div class="m">شهريًا · يوم 1 · 3,500</div></div><div class="end"><span class="tag needs">نشطة</span></div></div>
+      </div>
 
       <h3>المالكون</h3>
       <div class="card row-list" style="padding:4px 16px">
-        <div class="mrow"><div class="avatar" style="width:36px;height:36px;font-size:15px">م</div><div><div class="t">M</div><div class="m">المالكة</div></div></div>
-        <div class="mrow"><div class="avatar" style="width:36px;height:36px;font-size:15px;background:#D99A2B">م</div><div><div class="t">مازن</div><div class="m">مالك مشارك</div></div></div>
+        <div class="mrow"><div class="avatar" style="width:36px;height:36px;font-size:15px">أ</div><div><div class="t">أحمد</div><div class="m">المالك</div></div></div>
+        <div class="mrow"><div class="avatar" style="width:36px;height:36px;font-size:15px;background:#D99A2B">س</div><div><div class="t">سارة</div><div class="m">مالكة مشاركة</div></div></div>
       </div>
 
       <h3>سجل التدقيق</h3>
       <div class="card row-list" style="padding:4px 16px">
-        <div class="mrow"><div><div class="t">مازن أضاف دخلًا</div><div class="m">راتب شهر نوفمبر · 11,260 · 1 ديسمبر</div></div></div>
-        <div class="mrow"><div><div class="t">مازن أضاف مصروفًا</div><div class="m">الإيجار · 5,000 · 8 ديسمبر</div></div></div>
+        <div class="mrow"><div><div class="t">أحمد أضاف دخلًا</div><div class="m">راتب · 12,000 · 1 ديسمبر</div></div></div>
+        <div class="mrow"><div><div class="t">سارة أضافت مصروفًا</div><div class="m">خضروات · 180 · 8 ديسمبر</div></div></div>
       </div>
     </section>
 
@@ -470,22 +487,22 @@
     <section id="screen-settings" class="screen">
       <h3 style="margin-top:4px">الأسرة</h3>
       <div class="card" style="padding:4px 16px">
-        <div class="set-row"><span class="t">اسم الأسرة</span><span class="v">أسرتنا</span></div>
+        <div class="set-row"><span class="t">اسم الأسرة</span><span class="v">أسرة أحمد</span></div>
         <div class="set-row"><span class="t">عملة الأساس</span><span class="v">EGP</span></div>
         <div class="set-row"><span class="t">المنطقة الزمنية</span><span class="v">Africa/Cairo</span></div>
       </div>
 
       <h3>الادخار والتقسيم</h3>
       <div class="card" style="padding:4px 16px">
-        <div class="set-row"><span class="t">هدف الادخار الشهري</span><span class="v">غير مضبوط</span></div>
+        <div class="set-row"><span class="t">هدف الادخار الشهري</span><span class="v">2,000</span></div>
         <div class="set-row"><span class="t">تقسيمة الاحتياجات / الرغبات / الادخار</span><span class="v">50 / 30 / 20</span></div>
         <div class="set-row"><span class="t">تنبيه معدل الادخار</span><span class="v">10%، 20%، 50%</span></div>
       </div>
 
       <h3>الوصول</h3>
       <div class="card" style="padding:4px 16px">
-        <div class="set-row"><span class="t">المعرّفات المسموح بها</span><span class="v">874810673، 469340718</span></div>
-        <div class="set-row"><span class="t">المالكون</span><span class="v">M + مازن</span></div>
+        <div class="set-row"><span class="t">المعرّفات المسموح بها</span><span class="v">123456789، 987654321</span></div>
+        <div class="set-row"><span class="t">المالكون</span><span class="v">أحمد + سارة</span></div>
       </div>
 
       <h3>البيانات</h3>
@@ -520,7 +537,7 @@
           <button type="button" class="pick">خضروات</button>
           <button type="button" class="pick">فول</button>
           <button type="button" class="pick">خبز</button>
-          <button type="button" class="pick">دورات ثقافية</button>
+          <button type="button" class="pick">دورة لغة</button>
         </div>
       </div>
       <div id="add-sources" style="display:none">
