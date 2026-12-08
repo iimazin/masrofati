@@ -1137,7 +1137,7 @@ function renderReport() {
     card('المصروفات', fmtMoney(expenses, state.baseCurrency), '') +
     card('الصافي (الادخار الشهري)', fmtMoney(net, state.baseCurrency), net < 0 ? 'negative' : 'positive') +
     card('معدل الادخار', rate == null ? '—' : fmtPct(rate), '') + prevCmp + '</div>';
-  html += '<div class="row"><button id="rep-export-csv" type="button" class="secondary">تصدير التقرير (CSV)</button></div>';
+  html += '<div class="row"><button id="rep-export-csv" type="button" class="secondary">تصدير التقرير (CSV)</button></div><div id="rep-export-result" class="muted"></div>';
   html += '<h3>المصروفات حسب النوع</h3>';
   html += byCat.length ? byCat.map(c =>
     '<div class="bar-row"><div class="bar-label"><span>' + esc(c.category) + ' · ' + fmtNum(c.count || 0) + ' عملية</span><span>' + esc(fmtMoney(c.total, state.baseCurrency)) + ' · ' + fmtPct(c.pct != null ? c.pct : (expenses ? c.total / expenses : 0)) + '</span></div><div class="bar"><div style="width:' + (maxCat ? Math.round(c.total / maxCat * 100) : 0) + '%"></div></div></div>').join('')
@@ -1171,62 +1171,29 @@ function renderReport() {
     body.appendChild(more);
   }
 }
-/* ================= تصدير التقرير CSV (v1.0.3) ================= */
-// يُولَّد في الواجهة من بيانات التقرير المجلبة أصلًا؛ BOM ليقرأ Excel
-// العربية، وتهريب CSV صحيح (اقتباس عند فاصلة/سطر/علامة اقتباس).
-function csvEscape(v) {
-  const s = String(v == null ? '' : v);
-  return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
-}
-function reportToCsv(r, range) {
-  const t = r.totals || {};
-  const income = t.income || 0, expenses = t.expenses || 0;
-  const net = t.net != null ? t.net : income - expenses;
-  const rows = [];
-  rows.push(['تقرير المصروفات والدخل', fmtDate(range.from) + ' — ' + fmtDate(range.to)]);
-  rows.push(['الدخل', minorToText(income, state.baseCurrency), state.baseCurrency]);
-  rows.push(['المصروفات', minorToText(expenses, state.baseCurrency), state.baseCurrency]);
-  rows.push(['الصافي', minorToText(net, state.baseCurrency), state.baseCurrency]);
-  rows.push([]);
-  rows.push(['التاريخ', 'النوع', 'النوع/المصدر', 'البند/البيان', 'المبلغ (' + state.baseCurrency + ')', 'المبلغ الأصلي', 'العملة الأصلية', 'ملاحظات']);
-  (r.entries || []).forEach(e => {
-    const isInc = e.type === 'income';
-    rows.push([
-      (e.date || '').slice(0, 10),
-      isInc ? 'دخل' : 'مصروف',
-      isInc ? (e.source || '') : (e.category || ''),
-      isInc ? (e.statement || '') : (e.item || ''),
-      minorToText(entryAmountMinor(e), e.baseCurrency || state.baseCurrency),
-      minorToText(e.amountMinor, e.currency || state.baseCurrency),
-      e.currency || '',
-      e.notes || ''
-    ]);
-  });
-  return '\uFEFF' + rows.map(row => row.map(csvEscape).join(',')).join('\r\n');
-}
+/* ================= تصدير التقرير CSV (v1.0.4) ================= */
+// يُبنى CSV في الخادم ويُرسل كمستند إلى محادثة البوت (sendDocument)؛
+// تنزيل Blob من webview تليجرام محجوب بصمت فأُزيل نهائيًا —
+// لا رسالة نجاح دون وصول فعلي: {sent:true} تعني وصول الملف إلى
+// محادثة البوت، وبديل Drive يظهر برابطه، والخطأ يُعرض صادقًا.
 async function exportReportCsv() {
   if (!state.report || !state.reportRange) return;
+  const btn = document.getElementById('rep-export-csv');
+  const res = document.getElementById('rep-export-result');
   try {
-    // جلب الصفحات الباقية أولًا ليكون التصدير كاملًا لا الصفحة الأولى فقط.
-    let r = state.report, guard = 0;
-    while (r.page && r.page.hasMore && guard < 9) {
-      const d = await api('getReport', { from: state.reportRange.from, to: state.reportRange.to, limit: 100, offset: (r.entries || []).length });
-      r = Object.assign({}, d, { entries: (r.entries || []).concat(d.entries || []) });
-      guard++;
+    if (btn) { btn.disabled = true; btn.textContent = 'جارٍ إرسال الملف…'; }
+    if (res) res.innerHTML = '';
+    const r = await api('exportReportCsv', { from: state.reportRange.from, to: state.reportRange.to });
+    if (r && r.sent) {
+      toast('أُرسل الملف إلى محادثة البوت — افتح البوت لتنزيله.');
+    } else if (r && r.driveUrl) {
+      if (res) res.innerHTML = 'تعذّر الإرسال إلى البوت — الملف محفوظ في Drive: <a href="' + esc(r.driveUrl) + '" target="_blank" rel="noopener">فتح الملف في Drive</a>';
+      toast('تعذّر الإرسال إلى البوت؛ حُفظ الملف في Drive.');
+    } else {
+      showAlertMsg('تعذّر تصدير التقرير. حاول مجددًا.');
     }
-    if (guard >= 9 && r.page && r.page.hasMore) toast('صُدّرت أول 1000 قيد — ضيّق الفترة لتصدير الباقي.');
-    state.report = r;
-    renderReport();
-    const csv = reportToCsv(r, state.reportRange);
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'masrofati-' + state.reportRange.from + '_' + state.reportRange.to + '.csv';
-    document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 5000);
-    toast('تم تصدير التقرير CSV.');
   } catch (e) { showAlertMsg(errMessage(e)); }
+  finally { if (btn) { btn.disabled = false; btn.textContent = 'تصدير التقرير (CSV)'; } }
 }
 function openMonthReport(ym) {
   // From a year-matrix cell: that month's report (§11.3).
