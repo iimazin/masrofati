@@ -847,6 +847,9 @@ async function refreshHome() {
     const d = await api('getMonth', { month });
     const sum = d.summary || d.totals || d;
     state.homeSummary = normalizeSummary(sum.totals ? sum : { totals: sum, month });
+    state.savingsTargetMinor = d.savingsTargetMinor || 0;
+    state.savingsSavedMinor = d.savingsSavedMinor || 0;
+    state.pace = d.pace || null;
     const entries = d.entries || d.items || [];
     state.homeEntries = entries;
     renderHomeSummary();
@@ -913,11 +916,31 @@ function renderHomeSummary() {
     '<div class="cards">' +
     card('الدخل', fmtMoney(s.income, state.baseCurrency), 'positive') +
     card('المصروفات', fmtMoney(s.expenses, state.baseCurrency), '') +
-    card('الادخار الشهري', fmtMoney(s.savings, state.baseCurrency), s.savings < 0 ? 'negative' : 'positive') +
+    card('الفائض', fmtMoney(s.savings, state.baseCurrency), s.savings < 0 ? 'negative' : 'positive') +
     card('معدل الادخار', rate == null ? '—' : fmtPct(rate), '') +
     '</div>' +
+    savingsTargetHTML() + paceHTML(s.income) +
     '<p class="muted">اليوم (' + esc(fmtDate(today)) + '): مصروفات ' + esc(fmtMoney(tExp, state.baseCurrency)) + ' · دخل ' + esc(fmtMoney(tInc, state.baseCurrency)) + '.</p>' +
-    (s.savings < 0 ? '<p class="muted negative">الادخار سالب هذا الشهر — عجز ' + fmtMoney(-s.savings, state.baseCurrency) + '.</p>' : '');
+    (s.savings < 0 ? '<p class="muted negative">الفائض سالب هذا الشهر — عجز ' + fmtMoney(-s.savings, state.baseCurrency) + '.</p>' : '');
+}
+// بطاقة تقدم هدف الادخار الشهري (v2.3.0): تظهر فقط إن ضُبط هدف.
+function savingsTargetHTML() {
+  const target = state.savingsTargetMinor || 0;
+  if (!target) return '';
+  const saved = state.savingsSavedMinor || 0;
+  const pct = Math.min(100, Math.round(saved / target * 100));
+  return '<h3>هدف الادخار الشهري (الادخار والاستثمار)</h3>' +
+    '<div class="bar-row"><div class="bar-label"><span>' + esc(fmtMoney(saved, state.baseCurrency)) + ' من ' + esc(fmtMoney(target, state.baseCurrency)) + '</span><span>' + pct + '%</span></div><div class="bar"><div style="width:' + pct + '%"></div></div></div>';
+}
+// سطر مؤشر وتيرة الإنفاق (v2.3.0): المتوقع نهاية الشهر مقابل دخل الشهر.
+function paceHTML(income) {
+  const p = state.pace;
+  if (!p) return '';
+  const cmp = income ? (p.projectedMinor > income
+    ? ' — أعلى من دخل الشهر ' + esc(fmtMoney(income, state.baseCurrency))
+    : ' — ضمن دخل الشهر ' + esc(fmtMoney(income, state.baseCurrency))) : '';
+  return '<p class="muted">وتيرة الإنفاق: المتوقع نهاية الشهر ' + esc(fmtMoney(p.projectedMinor, state.baseCurrency)) +
+    ' (متوسط يومي ' + esc(fmtMoney(p.dailyAvgMinor, state.baseCurrency)) + ')' + cmp + (p.early ? ' — تقدير أولي.' : '.') + '</p>';
 }
 function card(label, value, cls) {
   return '<div class="card"><div class="label">' + esc(label) + '</div><div class="value ' + (cls||'') + '">' + esc(value) + '</div></div>';
@@ -1223,8 +1246,13 @@ function renderReport() {
   html += '<div class="cards">' +
     card('الدخل', fmtMoney(income, state.baseCurrency), 'positive') +
     card('المصروفات', fmtMoney(expenses, state.baseCurrency), '') +
-    card('الصافي (الادخار الشهري)', fmtMoney(net, state.baseCurrency), net < 0 ? 'negative' : 'positive') +
+    card('الصافي (الفائض)', fmtMoney(net, state.baseCurrency), net < 0 ? 'negative' : 'positive') +
     card('معدل الادخار', rate == null ? '—' : fmtPct(rate), '') + prevCmp + '</div>';
+  const pace = r.pace || null;
+  if (pace) {
+    const cmp = income ? (pace.projectedMinor > income ? ' — أعلى من دخل الشهر ' + esc(fmtMoney(income, state.baseCurrency)) : ' — ضمن دخل الشهر ' + esc(fmtMoney(income, state.baseCurrency))) : '';
+    html += '<p class="muted">وتيرة الإنفاق: المتوقع نهاية الشهر ' + esc(fmtMoney(pace.projectedMinor, state.baseCurrency)) + ' (متوسط يومي ' + esc(fmtMoney(pace.dailyAvgMinor, state.baseCurrency)) + ')' + cmp + (pace.early ? ' — تقدير أولي.' : '.') + '</p>';
+  }
   html += '<div id="report-budgets"></div>';
   html += '<div class="row"><button id="rep-export-csv" type="button" class="secondary">تصدير التقرير (CSV)</button></div><div id="rep-export-result" class="muted"></div>';
   html += '<h3>المصروفات حسب النوع</h3>';
@@ -1235,9 +1263,10 @@ function renderReport() {
   html += bySrc.length ? bySrc.map(s =>
     '<div class="bar-row"><div class="bar-label"><span>' + esc(s.source) + ' · ' + fmtNum(s.count || 0) + '</span><span>' + esc(fmtMoney(s.total, state.baseCurrency)) + '</span></div><div class="bar"><div style="width:' + (maxSrc ? Math.round(s.total / maxSrc * 100) : 0) + '%"></div></div></div>').join('')
     : '<div class="empty">لا دخل في هذه الفترة.</div>';
-  html += '<h3>تقسيم 50/30/20 (حسب وسم كل نوع)</h3>' +
+  const split = (r.split && r.split.length === 3) ? r.split : ((state.settingsFull && state.settingsFull.needsWantsSavingsSplit) || [50, 30, 20]);
+  html += '<h3>تقسيم ' + split.join('/') + ' (حسب وسم كل نوع)</h3>' +
     groupBar('احتياجات', byGroup['احتياجات'] || 0) + groupBar('رغبات', byGroup['رغبات'] || 0) + groupBar('ادخار (مسجَّل كمصروف)', byGroup['ادخار'] || 0) +
-    '<p class="muted">«الادخار الشهري (المتبقي)» أعلاه = الدخل − المصروفات، ويختلف عن «مدخرات مسجَّلة كمصروف» هنا (§5.3).</p>';
+    '<p class="muted">«الفائض (المتبقي)» أعلاه = الدخل − المصروفات، ويختلف عن «مدخرات مسجَّلة كمصروف» هنا (§5.3).</p>';
   html += '<h3>إحصائيات</h3><div class="stat-grid">' +
     card('متوسط يومي', fmtMoney(Math.round(dailyAvg), state.baseCurrency), '') +
     card('متوسط شهري', fmtMoney(Math.round(monthlyAvg), state.baseCurrency), '') +
@@ -1338,8 +1367,8 @@ function renderYear() {
     months.map(m => '<th>' + MONTHS_AR[+m.slice(5, 7) - 1] + '</th>').join('') + '<th>المجموع الكلي</th></tr></thead><tbody>' +
     row('الدخل', income, totals.income, false) +
     row('المصروفات', expenses, totals.expenses, false) +
-    row('الادخار الشهري', savings, totals.savings, true) +
-    '</tbody></table></div><p class="muted">اضغط على أي خلية شهر لعرض تقرير ذلك الشهر. الادخار السالب يظهر كعجز باللون الأحمر.</p>';
+    row('الفائض', savings, totals.savings, true) +
+    '</tbody></table></div><p class="muted">اضغط على أي خلية شهر لعرض تقرير ذلك الشهر. الفائض السالب يظهر كعجز باللون الأحمر.</p>';
   const byCat = d.byCategory || [];
   const maxCat = Math.max(0, ...byCat.map(c => c.total || 0));
   const totExp = totals.expenses || 0;
@@ -1680,6 +1709,18 @@ async function renderSettings() {
     '<label class="field" for="st-savings-rate">نبّهني إذا قلّ معدل الادخار عن %</label>' +
     '<input id="st-savings-rate" type="text" inputmode="decimal" dir="ltr" placeholder="مثال: 20، 15، 10" value="' + esc(srVal) + '"' + (state.isOwner ? '' : ' disabled') + '>' +
     (state.isOwner ? '<div class="row"><button id="st-savings-rate-save" type="button">حفظ التنبيه</button></div>' : '') + '</div>';
+  const tgtVal = (s.monthlySavingsTargetMinor ? String(s.monthlySavingsTargetMinor / Math.pow(10, expOf(base))) : '');
+  html += '<div class="inline-form"><h3>هدف الادخار الشهري</h3>' +
+    '<p class="muted">مجموع ما يُسجَّل في نوع «الادخار والاستثمار» خلال الشهر. عند بلوغ الهدف تصلكِ رسالة مرة واحدة في الشهر. اتركيه فارغًا لتعطيل الهدف.</p>' +
+    '<label class="field" for="st-savings-target">الهدف الشهري (' + esc(base) + ')</label>' +
+    '<input id="st-savings-target" type="text" inputmode="decimal" dir="ltr" placeholder="مثال: 2000" value="' + esc(tgtVal) + '"' + (state.isOwner ? '' : ' disabled') + '>' +
+    (state.isOwner ? '<div class="row"><button id="st-savings-target-save" type="button">حفظ الهدف</button></div>' : '') + '</div>';
+  const splitVal = (s.needsWantsSavingsSplit && s.needsWantsSavingsSplit.length === 3) ? s.needsWantsSavingsSplit.join('، ') : '50، 30، 20';
+  html += '<div class="inline-form"><h3>تقسيمة المصروفات</h3>' +
+    '<p class="muted">النسب المستهدفة لمجموعات المصروفات: احتياجات، رغبات، ادخار. مجموعها 100 بالضبط، مثلًا: 45، 25، 30.</p>' +
+    '<label class="field" for="st-split">احتياجات، رغبات، ادخار (%)</label>' +
+    '<input id="st-split" type="text" inputmode="decimal" dir="ltr" placeholder="مثال: 50، 30، 20" value="' + esc(splitVal) + '"' + (state.isOwner ? '' : ' disabled') + '>' +
+    (state.isOwner ? '<div class="row"><button id="st-split-save" type="button">حفظ التقسيمة</button></div>' : '') + '</div>';
   html += '<div class="inline-form"><h3>المالكون</h3>' +
     '<p class="muted">المالك الإضافي يعدّل كل ما يعدّله المالك الأساسي. المالك الأساسي لا يُزال من التطبيق؛ ونقله يدوي من الشيت.</p>' +
     (ownersList.length ? ownersList.map(id =>
@@ -1728,6 +1769,22 @@ async function renderSettings() {
       try {
         const r = await api('updateSettings', { savingsRateAlertThresholds: v });
         state.settingsFull = r; toast(v === '' ? 'تم تعطيل تنبيه معدل الادخار.' : 'تم حفظ تنبيه معدل الادخار.');
+        renderSettings();
+      } catch (e) { showAlertMsg(errMessage(e)); }
+    };
+    document.getElementById('st-savings-target-save').onclick = async () => {
+      const v = document.getElementById('st-savings-target').value.trim();
+      try {
+        const r = await api('updateSettings', { monthlySavingsTarget: v });
+        state.settingsFull = r; toast(v === '' || v === '0' ? 'تم تعطيل هدف الادخار الشهري.' : 'تم حفظ هدف الادخار الشهري.');
+        renderSettings();
+      } catch (e) { showAlertMsg(errMessage(e)); }
+    };
+    document.getElementById('st-split-save').onclick = async () => {
+      const v = document.getElementById('st-split').value.trim();
+      try {
+        const r = await api('updateSettings', { needsWantsSavingsSplit: v });
+        state.settingsFull = r; toast('تم حفظ تقسيمة المصروفات.');
         renderSettings();
       } catch (e) { showAlertMsg(errMessage(e)); }
     };
