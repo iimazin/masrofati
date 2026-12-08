@@ -746,6 +746,17 @@ async function bootstrap() {
   try {
     const d = await api('bootstrap', {});
     applyBootstrap(d);
+    // bootstrap لا يحمل ownerUserId ولا isOwner، فتُستنتج الملكية هنا
+    // من getSettings مرة واحدة (متاح لكل مستخدم مسموح) — بدونه تبقى
+    // state.isOwner خاطئة دائمًا وتظهر لافتة «لست المالك» للمالك نفسه.
+    try {
+      const full = await api('getSettings', {});
+      state.settingsFull = full;
+      if (full && (full.ownerUserId || full.owner_user_id)) {
+        const uid = userIdFromInitData();
+        if (uid && String(full.ownerUserId || full.owner_user_id).trim() === uid) state.isOwner = true;
+      }
+    } catch (e) { /* تُعاد المحاولة من شاشة الإعدادات؛ غير المالك يبقى كما هو */ }
     loading.classList.add('hidden');
     document.getElementById('app').classList.remove('hidden');
     await refreshHome();
