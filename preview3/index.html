@@ -168,17 +168,19 @@
   .stat .l { font-size: 12px; color: #7A8A8A; }
   .stat .v { font-size: 19px; font-weight: 800; color: #0B3D4A; }
 
-  /* السنة: بطاقات الأشهر */
-  .month-card {
-    background: #fff; border: 1px solid #E9E0C8; border-radius: 16px;
-    padding: 13px 16px; margin-bottom: 10px;
+  /* السنة: شبكة الأشهر */
+  .months-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .month-tile {
+    background: #fff; border: 1px solid #E9E0C8; border-radius: 14px;
+    padding: 12px 8px; cursor: pointer; text-align: center; font: inherit; color: inherit;
+    transition: transform .15s ease;
   }
-  .month-card .top { display: flex; justify-content: space-between; align-items: baseline; }
-  .month-card .name { font-family: "Noto Naskh Arabic", serif; font-size: 17px; font-weight: 700; color: #0B3D4A; }
-  .month-card .surplus { font-weight: 800; font-size: 15px; }
-  .month-card .surplus.pos { color: #14908A; }
-  .month-card .nums { display: flex; gap: 14px; font-size: 13px; color: #7A8A8A; margin-top: 2px; }
-  .month-card .nums b { color: #1F2A2E; }
+  .month-tile:active { transform: scale(.95); }
+  .month-tile .name { font-family: "Noto Naskh Arabic", serif; font-weight: 700; font-size: 15px; color: #0B3D4A; }
+  .month-tile .surplus { font-weight: 800; font-size: 14px; color: #14908A; }
+  .month-tile.empty { background: #F7F0DC; cursor: default; opacity: .65; }
+  .month-tile.empty .name { color: #7A8A8A; }
+  .month-tile.empty .surplus { color: #7A8A8A; font-weight: 600; font-size: 12px; }
 
   /* الإدارة: مجموعات + حلقات */
   .group-head {
@@ -439,32 +441,22 @@
         <div class="muted">فائض السنة · الدخل 63,500 · المصروفات 52,800</div>
       </div>
 
-      <h3>الأشهر</h3>
-      <div class="month-card">
-        <div class="top"><span class="name">أغسطس</span><span class="surplus pos num">+1,500</span></div>
-        <div class="nums"><span>الدخل <b class="num">12,000</b></span><span>المصروفات <b class="num">10,500</b></span></div>
-        <div class="bar"><div style="width:87.5%"></div></div>
+      <h3>أشهر السنة</h3>
+      <div class="months-grid">
+        <button class="month-tile empty" type="button"><div class="name">يناير</div><div class="surplus">لا بيانات</div></button>
+        <button class="month-tile empty" type="button"><div class="name">فبراير</div><div class="surplus">لا بيانات</div></button>
+        <button class="month-tile empty" type="button"><div class="name">مارس</div><div class="surplus">لا بيانات</div></button>
+        <button class="month-tile empty" type="button"><div class="name">أبريل</div><div class="surplus">لا بيانات</div></button>
+        <button class="month-tile empty" type="button"><div class="name">مايو</div><div class="surplus">لا بيانات</div></button>
+        <button class="month-tile empty" type="button"><div class="name">يونيو</div><div class="surplus">لا بيانات</div></button>
+        <button class="month-tile empty" type="button"><div class="name">يوليو</div><div class="surplus">لا بيانات</div></button>
+        <button class="month-tile" type="button" onclick="openMonth('aug')"><div class="name">أغسطس</div><div class="surplus num">+1,500</div></button>
+        <button class="month-tile" type="button" onclick="openMonth('sep')"><div class="name">سبتمبر</div><div class="surplus num">+800</div></button>
+        <button class="month-tile" type="button" onclick="openMonth('oct')"><div class="name">أكتوبر</div><div class="surplus num">+200</div></button>
+        <button class="month-tile" type="button" onclick="openMonth('nov')"><div class="name">نوفمبر</div><div class="surplus num">+600</div></button>
+        <button class="month-tile" type="button" onclick="openMonth('dec')"><div class="name">ديسمبر</div><div class="surplus num">+7,600</div></button>
       </div>
-      <div class="month-card">
-        <div class="top"><span class="name">سبتمبر</span><span class="surplus pos num">+800</span></div>
-        <div class="nums"><span>الدخل <b class="num">12,000</b></span><span>المصروفات <b class="num">11,200</b></span></div>
-        <div class="bar"><div style="width:93.3%"></div></div>
-      </div>
-      <div class="month-card">
-        <div class="top"><span class="name">أكتوبر</span><span class="surplus pos num">+200</span></div>
-        <div class="nums"><span>الدخل <b class="num">13,000</b></span><span>المصروفات <b class="num">12,800</b></span></div>
-        <div class="bar"><div style="width:98.5%"></div></div>
-      </div>
-      <div class="month-card">
-        <div class="top"><span class="name">نوفمبر</span><span class="surplus pos num">+600</span></div>
-        <div class="nums"><span>الدخل <b class="num">12,500</b></span><span>المصروفات <b class="num">11,900</b></span></div>
-        <div class="bar"><div style="width:95.2%"></div></div>
-      </div>
-      <div class="month-card">
-        <div class="top"><span class="name">ديسمبر</span><span class="surplus pos num">+7,600</span></div>
-        <div class="nums"><span>الدخل <b class="num">14,000</b></span><span>المصروفات <b class="num">6,400</b></span></div>
-        <div class="bar"><div style="width:45.7%"></div></div>
-      </div>
+      <div class="muted" style="margin-top:8px">اضغطي على أي شهر فيه بيانات لعرض إحصائياته كاملة.</div>
 
       <h3>تقسيم 50/30/20 السنوي</h3>
       <div class="card">
@@ -477,6 +469,22 @@
         <div class="legend-row"><span class="dot" style="background:#D99A2B"></span>رغبات<span class="pct">12.9%</span><span class="amt num">6,800</span></div>
         <div class="legend-row"><span class="dot" style="background:#0B3D4A"></span>ادخار<span class="pct">15.1%</span><span class="amt num">8,000</span></div>
         <div class="muted" style="margin-top:6px">من إجمالي مصروفات السنة 52,800 — المستهدف 50/30/20.</div>
+      </div>
+    </section>
+
+    <!-- ============ إحصائيات شهر ============ -->
+    <section id="screen-month" class="screen">
+      <button class="back-btn" type="button" onclick="showScreen('year')">‹ رجوع إلى السنة</button>
+      <h3 id="month-title" style="margin-top:0">إحصائيات الشهر</h3>
+      <div class="stat-grid" id="month-stats"></div>
+      <h3>ترتيب المصروفات حسب النوع</h3>
+      <div class="card" style="padding:4px 16px" id="month-cats"></div>
+      <h3>الدخل حسب المصدر</h3>
+      <div class="card" style="padding:4px 16px" id="month-srcs"></div>
+      <h3 id="month-split-title">تقسيم 50/30/20</h3>
+      <div class="card">
+        <div class="stack-bar" id="month-split-bar"></div>
+        <div id="month-split-legend"></div>
       </div>
     </section>
 
@@ -665,6 +673,70 @@
     document.getElementById('add-cats').style.display = exp ? '' : 'none';
     document.getElementById('add-sources').style.display = exp ? 'none' : '';
     showScreen('add');
+  }
+  /* بيانات وهمية لكل شهر — للمعاينة فقط */
+  var MONTHS = {
+    aug: { name: 'أغسطس', income: 12000, expenses: 10500, surplus: 1500, surplusRate: '12.5%', savingsRate: '8.3%', dailyAvg: 339, largest: 'الإيجار · 3,500', topDay: '1 أغسطس · 3,500',
+      cats: [['السكن', 3500], ['الغذاء', 2000], ['الكماليات', 1200], ['المواصلات', 900], ['التعليم', 800], ['الاتصالات', 600], ['الصحة', 500], ['الادخار والاستثمار', 1000]],
+      srcs: [['راتب', 11000], ['عمل حر', 1000]],
+      split: [['احتياجات', 8300, '#14908A'], ['رغبات', 1200, '#D99A2B'], ['ادخار', 1000, '#0B3D4A']] },
+    sep: { name: 'سبتمبر', income: 12000, expenses: 11200, surplus: 800, surplusRate: '6.7%', savingsRate: '5.0%', dailyAvg: 373, largest: 'الإيجار · 3,500', topDay: '1 سبتمبر · 3,500',
+      cats: [['السكن', 3500], ['الغذاء', 2600], ['الكماليات', 1500], ['المواصلات', 1000], ['التعليم', 900], ['الاتصالات', 650], ['الصحة', 450], ['الادخار والاستثمار', 600]],
+      srcs: [['راتب', 11000], ['عمل حر', 1000]],
+      split: [['احتياجات', 9100, '#14908A'], ['رغبات', 1500, '#D99A2B'], ['ادخار', 600, '#0B3D4A']] },
+    oct: { name: 'أكتوبر', income: 13000, expenses: 12800, surplus: 200, surplusRate: '1.5%', savingsRate: '3.1%', dailyAvg: 413, largest: 'الإيجار · 3,500', topDay: '1 أكتوبر · 3,500',
+      cats: [['السكن', 3500], ['الغذاء', 3300], ['الكماليات', 2000], ['التعليم', 1200], ['المواصلات', 1100], ['الاتصالات', 700], ['الصحة', 600], ['الادخار والاستثمار', 400]],
+      srcs: [['راتب', 12000], ['عمل حر', 1000]],
+      split: [['احتياجات', 10400, '#14908A'], ['رغبات', 2000, '#D99A2B'], ['ادخار', 400, '#0B3D4A']] },
+    nov: { name: 'نوفمبر', income: 12500, expenses: 11900, surplus: 600, surplusRate: '4.8%', savingsRate: '4.0%', dailyAvg: 397, largest: 'الإيجار · 3,500', topDay: '1 نوفمبر · 3,500',
+      cats: [['السكن', 3500], ['الغذاء', 3000], ['الكماليات', 1800], ['التعليم', 1000], ['المواصلات', 950], ['الاتصالات', 650], ['الصحة', 500], ['الادخار والاستثمار', 500]],
+      srcs: [['راتب', 11500], ['عمل حر', 1000]],
+      split: [['احتياجات', 9600, '#14908A'], ['رغبات', 1800, '#D99A2B'], ['ادخار', 500, '#0B3D4A']] },
+    dec: { name: 'ديسمبر', income: 14000, expenses: 6400, surplus: 7600, surplusRate: '54.3%', savingsRate: '10.7%', dailyAvg: 800, largest: 'الإيجار · 3,500', topDay: '1 ديسمبر · 3,500',
+      cats: [['السكن', 3500], ['الادخار والاستثمار', 1500], ['التعليم', 600], ['الاتصالات', 350], ['الغذاء', 180], ['الكماليات', 150], ['المواصلات', 120]],
+      srcs: [['راتب', 12000], ['عمل حر', 2000]],
+      split: [['احتياجات', 4750, '#14908A'], ['رغبات', 150, '#D99A2B'], ['ادخار', 1500, '#0B3D4A']] }
+  };
+  var AR_RANK = ['١', '٢', '٣', '٤', '٥', '٦', '٧', '٨'];
+  function fmt(n) { return n.toLocaleString('en-US'); }
+  function pct(part, total) { return (part / total * 100).toFixed(1) + '%'; }
+  function openMonth(key) {
+    var m = MONTHS[key];
+    if (!m) return;
+    document.getElementById('month-title').textContent = 'إحصائيات ' + m.name + ' 2026';
+    var stats = [
+      ['الدخل', fmt(m.income), false], ['المصروفات', fmt(m.expenses), true],
+      ['الفائض', fmt(m.surplus), false], ['معدل الفائض', m.surplusRate, false],
+      ['معدل الادخار', m.savingsRate, false], ['متوسط يومي', fmt(m.dailyAvg), false],
+      ['أكبر مصروف', m.largest, false], ['أكثر يوم تكلفة', m.topDay, false]
+    ];
+    var html = '';
+    stats.forEach(function (s) {
+      var style = s[2] ? ' style="color:#B45309"' : '';
+      var vstyle = (s[0] === 'أكبر مصروف' || s[0] === 'أكثر يوم تكلفة') ? ' style="font-size:16px"' : '';
+      html += '<div class="stat"><div class="l">' + s[0] + '</div><div class="v num"' + vstyle + style + '>' + s[1] + '</div></div>';
+    });
+    document.getElementById('month-stats').innerHTML = html;
+    var cats = m.cats.slice().sort(function (a, b) { return b[1] - a[1]; });
+    var ch = '';
+    cats.forEach(function (c, i) {
+      ch += '<div class="rank-row"><div class="rank-num">' + AR_RANK[i] + '</div><div class="rank-body"><div class="top"><span class="n">' + c[0] + '</span><span><span class="p">' + pct(c[1], m.expenses) + ' · </span><span class="a num">' + fmt(c[1]) + '</span></span></div><div class="bar"><div style="width:' + (c[1] / m.expenses * 100) + '%"></div></div></div></div>';
+    });
+    document.getElementById('month-cats').innerHTML = ch;
+    var sh = '';
+    m.srcs.forEach(function (s, i) {
+      sh += '<div class="rank-row"><div class="rank-num">' + AR_RANK[i] + '</div><div class="rank-body"><div class="top"><span class="n">' + s[0] + '</span><span><span class="p">' + pct(s[1], m.income) + ' · </span><span class="a num">' + fmt(s[1]) + '</span></span></div><div class="bar"><div style="width:' + (s[1] / m.income * 100) + '%"></div></div></div></div>';
+    });
+    document.getElementById('month-srcs').innerHTML = sh;
+    document.getElementById('month-split-title').textContent = 'تقسيم 50/30/20 · ' + m.name;
+    var bh = '', lh = '';
+    m.split.forEach(function (g) {
+      bh += '<div style="width:' + (g[1] / m.expenses * 100) + '%;background:' + g[2] + '"></div>';
+      lh += '<div class="legend-row"><span class="dot" style="background:' + g[2] + '"></span>' + g[0] + '<span class="pct">' + pct(g[1], m.expenses) + '</span><span class="amt num">' + fmt(g[1]) + '</span></div>';
+    });
+    document.getElementById('month-split-bar').innerHTML = bh;
+    document.getElementById('month-split-legend').innerHTML = lh;
+    showScreen('month');
   }
   document.querySelectorAll('.pick').forEach(function (b) {
     b.addEventListener('click', function () {
