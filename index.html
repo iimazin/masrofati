@@ -753,13 +753,20 @@ function applyBootstrap(d) {
   renderRepeatChips();
 }
 function normalizeSummary(sum) {
-  // Accept {income, expenses, savings, savingsRate} or {totals:{...}}.
+  // Accept {income, expenses, savings, savingsRate, surplusRate} or {totals:{...}}.
+  // v2.3.1: savingsRate = معدل الادخار الحقيقي (مجموع مجموعة «ادخار» ÷ الدخل)،
+  // وsurplusRate = معدل الفائض ((الدخل − المصروفات) ÷ الدخل). مع خلفية أقدم
+  // بلا surplusRate تكون savingsRate هي معدل الفائض القديم، فيُعرض كمعدل
+  // فائض فقط ويُخفى معدل الادخار حتى إعادة النشر.
   const t = sum.totals || sum;
+  const hasTrueRate = t.surplusRate != null;
   return {
     income: t.income != null ? t.income : 0,
     expenses: t.expenses != null ? t.expenses : 0,
     savings: (t.savings != null ? t.savings : ((t.income||0) - (t.expenses||0))),
-    savingsRate: (t.savingsRate != null ? t.savingsRate : (t.income ? ((t.income - t.expenses) / t.income) : null)),
+    savingsRate: hasTrueRate ? t.savingsRate : null,
+    surplusRate: (t.surplusRate != null ? t.surplusRate : (t.income ? ((t.income - t.expenses) / t.income) : null)),
+    hasTrueRate: hasTrueRate,
     month: sum.month || state.currentMonth
   };
 }
@@ -903,7 +910,7 @@ async function loadReportBudgets(ym) {
 }
 function renderHomeSummary() {
   const s = state.homeSummary; if (!s) return;
-  const rate = s.savingsRate;
+  const surplusRate = s.surplusRate;
   // مصروف/دخل اليوم (v1.0.3): من قيود الشهر المحمَّلة أصلًا في الرئيسية.
   const today = cairoTodayStr();
   let tExp = 0, tInc = 0;
@@ -917,20 +924,28 @@ function renderHomeSummary() {
     card('الدخل', fmtMoney(s.income, state.baseCurrency), 'positive') +
     card('المصروفات', fmtMoney(s.expenses, state.baseCurrency), '') +
     card('الفائض', fmtMoney(s.savings, state.baseCurrency), s.savings < 0 ? 'negative' : 'positive') +
-    card('معدل الادخار', rate == null ? '—' : fmtPct(rate), '') +
+    card('معدل الفائض', surplusRate == null ? '—' : fmtPct(surplusRate), '') +
     '</div>' +
-    savingsTargetHTML() + paceHTML(s.income) +
+    savingsTargetHTML(s.income) + paceHTML(s.income) +
     '<p class="muted">اليوم (' + esc(fmtDate(today)) + '): مصروفات ' + esc(fmtMoney(tExp, state.baseCurrency)) + ' · دخل ' + esc(fmtMoney(tInc, state.baseCurrency)) + '.</p>' +
     (s.savings < 0 ? '<p class="muted negative">الفائض سالب هذا الشهر — عجز ' + fmtMoney(-s.savings, state.baseCurrency) + '.</p>' : '');
 }
-// بطاقة تقدم هدف الادخار الشهري (v2.3.0): تظهر فقط إن ضُبط هدف.
-function savingsTargetHTML() {
+// بطاقة تقدم هدف الادخار الشهري (v2.3.0): تظهر إن ضُبط هدف أو سُجّل ادخار؛
+// ومعدل الادخار الحقيقي (v2.3.1) سطر بجوارها: مجموع نوع الادخار والاستثمار ÷ الدخل.
+function savingsTargetHTML(income) {
   const target = state.savingsTargetMinor || 0;
-  if (!target) return '';
   const saved = state.savingsSavedMinor || 0;
-  const pct = Math.min(100, Math.round(saved / target * 100));
-  return '<h3>هدف الادخار الشهري (الادخار والاستثمار)</h3>' +
-    '<div class="bar-row"><div class="bar-label"><span>' + esc(fmtMoney(saved, state.baseCurrency)) + ' من ' + esc(fmtMoney(target, state.baseCurrency)) + '</span><span>' + pct + '%</span></div><div class="bar"><div style="width:' + pct + '%"></div></div></div>';
+  if (!target && !saved) return '';
+  const pct = target ? Math.min(100, Math.round(saved / target * 100)) : 0;
+  let html = '<h3>هدف الادخار الشهري (الادخار والاستثمار)</h3>';
+  if (target) {
+    html += '<div class="bar-row"><div class="bar-label"><span>' + esc(fmtMoney(saved, state.baseCurrency)) + ' من ' + esc(fmtMoney(target, state.baseCurrency)) + '</span><span>' + pct + '%</span></div><div class="bar"><div style="width:' + pct + '%"></div></div></div>';
+  }
+  if (state.homeSummary && state.homeSummary.hasTrueRate) {
+    const rate = income ? saved / income : null;
+    html += '<p class="muted">معدل الادخار: ' + (rate == null ? '—' : fmtPct(rate)) + ' من الدخل.</p>';
+  }
+  return html;
 }
 // سطر مؤشر وتيرة الإنفاق (v2.3.0): المتوقع نهاية الشهر مقابل دخل الشهر.
 function paceHTML(income) {
@@ -1215,7 +1230,8 @@ function renderReport() {
   if (!r) return;
   const t = r.totals || {};
   const income = t.income || 0, expenses = t.expenses || 0, net = (t.net != null ? t.net : income - expenses);
-  const rate = t.savingsRate != null ? t.savingsRate : (income ? net / income : null);
+  const surplusRate = t.surplusRate != null ? t.surplusRate : (income ? net / income : null);
+  const trueRate = t.surplusRate != null ? t.savingsRate : null; // معدل الادخار الحقيقي — لا يظهر مع خلفية قديمة
   const days = daysBetween(range.from, range.to);
   const monthsIn = new Set((r.entries || []).map(e => (e.date || '').slice(0, 7))).size || 1;
   const dailyAvg = r.dailyAvg != null ? r.dailyAvg : expenses / days;
@@ -1247,7 +1263,8 @@ function renderReport() {
     card('الدخل', fmtMoney(income, state.baseCurrency), 'positive') +
     card('المصروفات', fmtMoney(expenses, state.baseCurrency), '') +
     card('الصافي (الفائض)', fmtMoney(net, state.baseCurrency), net < 0 ? 'negative' : 'positive') +
-    card('معدل الادخار', rate == null ? '—' : fmtPct(rate), '') + prevCmp + '</div>';
+    card('معدل الفائض', surplusRate == null ? '—' : fmtPct(surplusRate), '') +
+    (trueRate == null ? '' : card('معدل الادخار', fmtPct(trueRate), '')) + prevCmp + '</div>';
   const pace = r.pace || null;
   if (pace) {
     const cmp = income ? (pace.projectedMinor > income ? ' — أعلى من دخل الشهر ' + esc(fmtMoney(income, state.baseCurrency)) : ' — ضمن دخل الشهر ' + esc(fmtMoney(income, state.baseCurrency))) : '';
@@ -1705,7 +1722,7 @@ async function renderSettings() {
   const srRaw = s.savingsRateAlertThresholds;
   const srVal = (srRaw !== undefined && srRaw !== null && srRaw !== '') ? (Array.isArray(srRaw) ? srRaw.join('، ') : String(srRaw)) : '';
   html += '<div class="inline-form"><h3>تنبيه معدل الادخار</h3>' +
-    '<p class="muted">يصلكِ تنبيه لكل نسبة ينزل معدل ادخار الشهر الحالي عنها. اكتبي أكثر من نسبة مفصولة بفاصلة، مثلًا: 20، 15، 10. اتركيه فارغًا لتعطيل التنبيه.</p>' +
+    '<p class="muted">يصلكِ تنبيه لكل نسبة ينزل معدل ادخار الشهر الحالي عنها. معدل الادخار هنا = مجموع نوع «الادخار والاستثمار» ÷ دخل الشهر. اكتبي أكثر من نسبة مفصولة بفاصلة، مثلًا: 20، 15، 10. اتركيه فارغًا لتعطيل التنبيه.</p>' +
     '<label class="field" for="st-savings-rate">نبّهني إذا قلّ معدل الادخار عن %</label>' +
     '<input id="st-savings-rate" type="text" inputmode="decimal" dir="ltr" placeholder="مثال: 20، 15، 10" value="' + esc(srVal) + '"' + (state.isOwner ? '' : ' disabled') + '>' +
     (state.isOwner ? '<div class="row"><button id="st-savings-rate-save" type="button">حفظ التنبيه</button></div>' : '') + '</div>';
