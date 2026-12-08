@@ -1,0 +1,886 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>معاينة التصميم 5 — مصروفات الأسرة</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: "IBM Plex Sans Arabic", -apple-system, "Segoe UI", Tahoma, Arial, sans-serif;
+    background: #070D18;
+    color: #F1F5F9;
+    font-size: 16px; line-height: 1.6;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .num { font-variant-numeric: tabular-nums; }
+  .phone {
+    max-width: 430px; margin: 0 auto; min-height: 100vh;
+    background: #0F172A;
+    box-shadow: 0 0 40px rgba(0, 0, 0, .5);
+    padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+    position: relative;
+  }
+  .mock-banner {
+    background: #1E293B; color: #FBBF24; font-size: 13px; font-weight: 600;
+    text-align: center; padding: 8px 16px; border-bottom: 1px solid #334155;
+  }
+  header.app-header {
+    padding: calc(16px + env(safe-area-inset-top, 0px)) 20px 4px;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  header.app-header h1 { margin: 0; font-size: 21px; font-weight: 700; }
+  header.app-header .sub { font-size: 13px; color: #94A3B8; }
+  .avatar {
+    width: 42px; height: 42px; border-radius: 50%; flex: none;
+    background: linear-gradient(135deg, #10B981, #0D9488); color: #fff;
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 700; font-size: 17px; border: 2px solid #F59E0B;
+  }
+  main { padding: 12px 18px 8px; }
+  section.screen { display: none; }
+  section.screen.active { display: block; animation: fadeUp .35s ease both; }
+  @keyframes fadeUp { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+  h3 { font-size: 16px; font-weight: 700; color: #F1F5F9; margin: 22px 2px 10px; display: flex; align-items: center; gap: 8px; }
+  h3::after { content: ""; flex: 1; height: 1px; background: #334155; }
+  .card {
+    background: #1E293B; border: 1px solid #334155; border-radius: 18px;
+    padding: 16px; box-shadow: 0 4px 16px rgba(0, 0, 0, .25);
+  }
+  .muted { color: #94A3B8; font-size: 13px; }
+
+  .hero {
+    background: linear-gradient(160deg, #059669 0%, #0D9488 55%, #0F766E 100%);
+    color: #fff; border-radius: 20px; padding: 20px;
+    position: relative; overflow: hidden;
+    box-shadow: 0 12px 26px rgba(5, 150, 105, .3);
+  }
+  .hero::after {
+    content: ""; position: absolute; top: 0; right: 0; left: 0; height: 3px;
+    background: linear-gradient(90deg, #F59E0B, #FBBF24);
+  }
+  .hero .label { font-size: 13px; color: #A7F3D0; }
+  .hero .big { font-size: 42px; font-weight: 700; line-height: 1.2; margin: 4px 0 12px; }
+  .hero .big small { font-size: 16px; font-weight: 500; color: #A7F3D0; }
+  .hero .split { display: flex; gap: 8px; }
+  .hero .split > div { flex: 1; background: rgba(255, 255, 255, .12); border-radius: 12px; padding: 9px 8px; }
+  .hero .split .l { font-size: 12px; color: #A7F3D0; }
+  .hero .split .v { font-size: 17px; font-weight: 700; }
+
+  .chips { display: flex; gap: 8px; margin: 12px 0 4px; }
+  .chip { flex: 1; background: #1E293B; border: 1px solid #334155; border-radius: 14px; padding: 12px; text-align: center; }
+  .chip .l { font-size: 12px; color: #94A3B8; }
+  .chip .v { font-size: 21px; font-weight: 700; }
+  .chip .hint { font-size: 11px; color: #94A3B8; }
+
+  .pace { display: flex; justify-content: space-between; gap: 10px; align-items: center; }
+  .pace .v { font-weight: 700; font-size: 18px; color: #FBBF24; white-space: nowrap; }
+  .bar { height: 8px; border-radius: 4px; background: #334155; overflow: hidden; margin-top: 10px; }
+  .bar > div { height: 100%; border-radius: 4px; background: linear-gradient(90deg, #10B981, #34D399); }
+  .bar.amber > div { background: #F59E0B; }
+
+  .btn {
+    display: inline-block; margin-top: 10px; padding: 11px 22px; border-radius: 999px;
+    background: #10B981; color: #fff; font-weight: 700; font-size: 15px; border: none;
+    cursor: pointer; box-shadow: 0 6px 16px rgba(16, 185, 129, .3);
+    transition: transform .15s ease;
+  }
+  .btn:active { transform: scale(.96); }
+  .btn.amber { background: #F59E0B; box-shadow: 0 6px 16px rgba(245, 158, 11, .3); }
+  .btn.ghost { background: transparent; color: #F1F5F9; border: 1.5px solid #475569; box-shadow: none; }
+  .btn.wide { width: 100%; padding: 14px; font-size: 16px; }
+
+  .entry { display: flex; gap: 12px; align-items: center; padding: 11px 2px; border-bottom: 1px solid #293548; }
+  .entry:last-child { border-bottom: none; }
+  .entry .ico {
+    width: 40px; height: 40px; border-radius: 12px; flex: none;
+    display: flex; align-items: center; justify-content: center; background: #134E4A; color: #34D399;
+  }
+  .entry .t { font-weight: 600; font-size: 15px; }
+  .entry .m { font-size: 12px; color: #94A3B8; }
+  .entry .amt { margin-inline-start: auto; font-weight: 700; white-space: nowrap; }
+  .entry .amt.expense { color: #F1F5F9; }
+  .entry .amt.income { color: #34D399; }
+  .entry .edit { color: #64748B; font-size: 12px; }
+  .quick-actions { display: flex; gap: 10px; margin: 16px 0 4px; }
+  .quick-actions button {
+    flex: 1; padding: 13px; border-radius: 14px; font: inherit; font-weight: 700; font-size: 15px;
+    cursor: pointer; border: none; transition: transform .15s ease;
+  }
+  .quick-actions button:active { transform: scale(.97); }
+  .quick-actions .add-exp { background: #F59E0B; color: #fff; }
+  .quick-actions .add-inc { background: #1E293B; color: #F1F5F9; border: 1.5px solid #475569; }
+
+  /* شرائح الفلاتر */
+  .filter-row { display: flex; gap: 8px; overflow-x: auto; padding: 2px 0 10px; scrollbar-width: none; }
+  .filter-row::-webkit-scrollbar { display: none; }
+  .fchip {
+    flex: none; padding: 8px 16px; border-radius: 999px; font: inherit; font-size: 14px; font-weight: 600;
+    background: #1E293B; border: 1px solid #334155; color: #CBD5E1; cursor: pointer; white-space: nowrap;
+  }
+  .fchip.sel { background: #10B981; color: #fff; border-color: #10B981; }
+  .fchip.sel.amber { background: #F59E0B; border-color: #F59E0B; }
+  .month-sum {
+    display: flex; justify-content: space-between; font-size: 13px; color: #94A3B8;
+    padding: 10px 4px 4px;
+  }
+  .month-sum b { color: #F1F5F9; }
+  .ledger-month { display: none; }
+  .ledger-month.active { display: block; }
+  .summary-row { display: flex; gap: 12px; align-items: center; padding: 11px 2px; border-bottom: 1px dashed #334155; color: #94A3B8; font-size: 14px; }
+  .summary-row .amt { margin-inline-start: auto; font-weight: 700; color: #CBD5E1; white-space: nowrap; }
+
+  .stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .stat { background: #1E293B; border: 1px solid #334155; border-radius: 14px; padding: 12px; }
+  .stat .l { font-size: 12px; color: #94A3B8; }
+  .stat .v { font-size: 19px; font-weight: 700; }
+  .cat-bar { padding: 10px 0; border-bottom: 1px solid #293548; }
+  .cat-bar:last-child { border-bottom: none; }
+  .cat-bar .top { display: flex; justify-content: space-between; font-size: 14px; }
+  .cat-bar .top .n { font-weight: 600; }
+  .cat-bar .top .a { font-weight: 700; }
+  .cat-bar .top .p { color: #94A3B8; font-size: 12px; }
+
+  .months-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .month-tile {
+    background: #1E293B; border: 1px solid #334155; border-radius: 14px;
+    padding: 12px 8px; cursor: pointer; text-align: center; font: inherit; color: inherit;
+    transition: transform .15s ease;
+  }
+  .month-tile:active { transform: scale(.95); }
+  .month-tile .name { font-weight: 700; font-size: 15px; color: #F1F5F9; }
+  .month-tile .surplus { font-weight: 700; font-size: 14px; color: #34D399; }
+  .month-tile.empty { background: #16213A; cursor: default; opacity: .55; }
+  .month-tile.empty .name { color: #94A3B8; }
+  .month-tile.empty .surplus { color: #94A3B8; font-weight: 500; font-size: 12px; }
+  .stack-bar { display: flex; height: 16px; border-radius: 8px; overflow: hidden; margin: 6px 0 12px; }
+  .stack-bar > div { height: 100%; }
+  .legend-row { display: flex; align-items: center; gap: 8px; padding: 6px 0; font-size: 14px; }
+  .legend-row .dot { width: 10px; height: 10px; border-radius: 3px; flex: none; }
+  .legend-row .amt { margin-inline-start: auto; font-weight: 700; white-space: nowrap; }
+  .legend-row .pct { color: #94A3B8; font-size: 12px; width: 44px; text-align: left; }
+  .rank-row { display: flex; gap: 12px; align-items: center; padding: 11px 0; border-bottom: 1px solid #293548; }
+  .rank-row:last-child { border-bottom: none; }
+  .rank-num { font-size: 24px; font-weight: 700; color: #F59E0B; width: 34px; flex: none; text-align: center; }
+  .rank-body { flex: 1; }
+  .rank-body .top { display: flex; justify-content: space-between; font-size: 14px; }
+  .rank-body .top .n { font-weight: 600; }
+  .rank-body .top .a { font-weight: 700; }
+  .rank-body .top .p { color: #94A3B8; font-size: 12px; }
+
+  .hub-row {
+    display: flex; align-items: center; gap: 12px; width: 100%;
+    background: #1E293B; border: 1px solid #334155; border-radius: 16px;
+    padding: 14px 16px; margin-bottom: 10px; cursor: pointer; font: inherit; color: inherit; text-align: right;
+    transition: transform .15s ease;
+  }
+  .hub-row:active { transform: scale(.98); }
+  .hub-row .ico {
+    width: 42px; height: 42px; border-radius: 12px; flex: none;
+    background: #134E4A; color: #34D399; display: flex; align-items: center; justify-content: center;
+  }
+  .hub-row .t { font-weight: 700; font-size: 15px; }
+  .hub-row .d { font-size: 12px; color: #94A3B8; }
+  .hub-row .chev { margin-inline-start: auto; color: #64748B; font-size: 18px; }
+
+  .group-head { display: flex; align-items: center; gap: 8px; margin: 18px 2px 8px; font-weight: 700; color: #F1F5F9; font-size: 15px; }
+  .group-head .dot { width: 10px; height: 10px; border-radius: 50%; }
+  .mrow { display: flex; align-items: center; gap: 10px; padding: 12px 2px; border-bottom: 1px solid #293548; }
+  .mrow:last-child { border-bottom: none; }
+  .mrow .t { font-weight: 600; font-size: 15px; }
+  .mrow .m { font-size: 12px; color: #94A3B8; }
+  .mrow .end { margin-inline-start: auto; text-align: left; }
+  .ring-wrap { display: flex; align-items: center; gap: 14px; padding: 12px 0; border-bottom: 1px solid #293548; }
+  .ring-wrap:last-child { border-bottom: none; }
+  .ring { flex: none; }
+  .search {
+    width: 100%; font: inherit; padding: 12px 16px; border-radius: 999px;
+    border: 1px solid #334155; background: #1E293B; color: #F1F5F9; margin: 4px 0 12px;
+  }
+  .search::placeholder { color: #64748B; }
+  .set-row { display: flex; justify-content: space-between; gap: 12px; align-items: center; padding: 13px 2px; border-bottom: 1px solid #293548; }
+  .set-row:last-child { border-bottom: none; }
+  .set-row .t { font-weight: 600; font-size: 15px; display: flex; align-items: center; gap: 8px; }
+  .set-row .v { color: #94A3B8; font-size: 14px; text-align: left; }
+  .set-ico { width: 30px; height: 30px; border-radius: 9px; background: #134E4A; color: #34D399; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+
+  .back-btn {
+    background: none; border: none; font: inherit; font-weight: 700; color: #34D399;
+    padding: 4px 0 10px; cursor: pointer; font-size: 15px;
+  }
+  .segmented { display: flex; background: #1E293B; border: 1px solid #334155; border-radius: 999px; padding: 4px; margin: 4px 0 14px; }
+  .segmented button {
+    flex: 1; padding: 10px; border-radius: 999px; border: none; font: inherit; font-weight: 700;
+    font-size: 15px; background: transparent; color: #94A3B8; cursor: pointer;
+  }
+  .segmented button.sel { background: #F59E0B; color: #fff; }
+  .segmented button.sel.inc { background: #10B981; }
+  .amount-input {
+    width: 100%; font: inherit; font-size: 36px; font-weight: 700; text-align: center;
+    padding: 14px 10px; border-radius: 18px; border: 2px solid #F59E0B;
+    background: #1E293B; color: #F1F5F9;
+  }
+  .amount-input::placeholder { color: #475569; }
+  .chip-pick { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 4px; }
+  .pick {
+    padding: 9px 14px; border-radius: 999px; font: inherit; font-size: 14px; font-weight: 600;
+    background: #1E293B; border: 1px solid #334155; color: #CBD5E1; cursor: pointer;
+  }
+  .pick.sel { background: #10B981; color: #fff; border-color: #10B981; }
+  label.field { display: block; margin: 14px 0 4px; font-size: 14px; font-weight: 700; color: #F1F5F9; }
+  input.txt, select.txt, textarea.txt {
+    width: 100%; font: inherit; padding: 12px; border-radius: 12px;
+    border: 1px solid #334155; background: #1E293B; color: #F1F5F9;
+  }
+  input.txt::placeholder { color: #64748B; }
+
+  nav.bottom-nav {
+    position: fixed; bottom: 0; left: 50%; transform: translateX(-50%);
+    width: 100%; max-width: 430px; z-index: 10;
+    display: flex; background: rgba(30, 41, 59, .97);
+    border-top: 1px solid #334155;
+    padding: 8px 6px calc(10px + env(safe-area-inset-bottom, 0px));
+  }
+  nav.bottom-nav button {
+    flex: 1; background: transparent; border: none; cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; gap: 3px;
+    font: inherit; font-size: 11px; font-weight: 600; color: #64748B; padding: 5px 0; border-radius: 10px;
+  }
+  nav.bottom-nav button.active { color: #34D399; font-weight: 700; }
+  nav.bottom-nav button svg { width: 23px; height: 23px; }
+  nav.bottom-nav button.add-tab { flex: none; width: 64px; margin-top: -26px; }
+  nav.bottom-nav button.add-tab .circle {
+    width: 54px; height: 54px; border-radius: 50%; background: linear-gradient(135deg, #10B981, #059669);
+    color: #fff; font-size: 30px; line-height: 1; display: flex; align-items: center; justify-content: center;
+    border: 4px solid #0F172A; box-shadow: 0 8px 20px rgba(16, 185, 129, .5);
+  }
+  nav.bottom-nav button.add-tab span.lbl { font-size: 11px; font-weight: 700; color: #34D399; margin-top: 2px; }
+  nav.bottom-nav.hidden { display: none; }
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="mock-banner">نموذج 5 — داكن · صفحات مختلفة · بيانات وهمية للعرض · ليست التطبيق الحقيقي</div>
+
+  <header class="app-header">
+    <div>
+      <h1>أسرة أحمد</h1>
+      <div class="sub">ديسمبر 2026 · EGP</div>
+    </div>
+    <div class="avatar">أ</div>
+  </header>
+
+  <main>
+    <!-- ============ الرئيسية ============ -->
+    <section id="screen-home" class="screen active">
+      <div class="hero">
+        <div class="label">الفائض هذا الشهر</div>
+        <div class="big num">7,600 <small>EGP</small></div>
+        <div class="split">
+          <div><div class="l">الدخل</div><div class="v num">14,000</div></div>
+          <div><div class="l">المصروفات</div><div class="v num">6,400</div></div>
+          <div><div class="l">اليوم</div><div class="v num">300</div></div>
+        </div>
+      </div>
+
+      <div class="chips">
+        <div class="chip"><div class="l">معدل الفائض</div><div class="v num">54.3%</div><div class="hint">من الدخل</div></div>
+        <div class="chip"><div class="l">معدل الادخار</div><div class="v num">10.7%</div><div class="hint">ادخار واستثمار</div></div>
+      </div>
+
+      <h3>وتيرة الإنفاق</h3>
+      <div class="card">
+        <div class="pace">
+          <div><div style="font-weight:700">المتوقع نهاية الشهر</div><div class="muted">متوسط يومي 363 · تقدير أولي</div></div>
+          <div class="v num">14,738</div>
+        </div>
+        <div class="bar amber"><div style="width:43.4%"></div></div>
+        <div class="muted" style="margin-top:6px">صُرف 6,400 من متوقع 14,738 — أعلى من دخل الشهر 14,000 بقليل.</div>
+      </div>
+
+      <h3>هدف الادخار الشهري</h3>
+      <div class="card">
+        <div class="pace">
+          <div><div style="font-weight:700">1,500 من 2,000</div><div class="muted">معدل الادخار 10.7%</div></div>
+          <div class="v num" style="color:#34D399">75%</div>
+        </div>
+        <div class="bar"><div style="width:75%"></div></div>
+        <div class="muted" style="margin-top:6px">بقي 500 لبلوغ هدف ديسمبر.</div>
+      </div>
+
+      <div class="quick-actions">
+        <button class="add-exp" type="button" onclick="openAdd('expense')">+ مصروف</button>
+        <button class="add-inc" type="button" onclick="openAdd('income')">+ دخل</button>
+      </div>
+
+      <h3>أحدث القيود</h3>
+      <div class="card" style="padding:4px 16px">
+        <div class="entry">
+          <div class="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l1.5-5h15L21 9M3 9h18M3 9v11h18V9M9 20v-6h6v6"/></svg></div>
+          <div><div class="t">خضروات</div><div class="m">الغذاء · 8 ديسمبر</div></div>
+          <div class="amt expense num">−180</div>
+        </div>
+        <div class="entry">
+          <div class="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M3 10h18M7 21a2 2 0 1 0 0-4 2 2 0 0 0 0 4zm10 0a2 2 0 1 0 0-4 2 2 0 0 0 0 4z"/></svg></div>
+          <div><div class="t">مواصلات</div><div class="m">المواصلات · 8 ديسمبر</div></div>
+          <div class="amt expense num">−120</div>
+        </div>
+        <div class="entry">
+          <div class="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12a10 10 0 0 1 14 0M8 15a6 6 0 0 1 8 0"/><circle cx="12" cy="18" r="1" fill="currentColor"/></svg></div>
+          <div><div class="t">الإنترنت المنزلي</div><div class="m">الاتصالات · 6 ديسمبر</div></div>
+          <div class="amt expense num">−350</div>
+        </div>
+        <div class="entry">
+          <div class="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V6a2 2 0 0 1 2-2h13v13H6a2 2 0 0 0-2 2zm0 0a2 2 0 0 0 2 2h13"/></svg></div>
+          <div><div class="t">دورة لغة إنجليزية</div><div class="m">التعليم · 5 ديسمبر</div></div>
+          <div class="amt expense num">−600</div>
+        </div>
+        <div class="entry">
+          <div class="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 12h.01M18 12h.01"/></svg></div>
+          <div><div class="t">عمل حر</div><div class="m">عمل حر · 5 ديسمبر</div></div>
+          <div class="amt income num">+2,000</div>
+        </div>
+      </div>
+      <div style="margin-top:12px"><button class="btn ghost wide" type="button" onclick="showScreen('ledger')">عرض كل القيود ←</button></div>
+    </section>
+
+    <!-- ============ القيود: دفتر كامل ============ -->
+    <section id="screen-ledger" class="screen">
+      <input class="search" type="search" placeholder="ابحث عن قيد، نوع، مصدر…">
+      <div class="filter-row" id="ledger-months">
+        <button class="fchip sel" type="button" data-month="dec" onclick="showLedgerMonth('dec')">ديسمبر</button>
+        <button class="fchip" type="button" data-month="nov" onclick="showLedgerMonth('nov')">نوفمبر</button>
+        <button class="fchip" type="button" data-month="oct" onclick="showLedgerMonth('oct')">أكتوبر</button>
+        <button class="fchip" type="button" data-month="sep" onclick="showLedgerMonth('sep')">سبتمبر</button>
+        <button class="fchip" type="button" data-month="aug" onclick="showLedgerMonth('aug')">أغسطس</button>
+      </div>
+      <div class="filter-row">
+        <button class="fchip sel" type="button">الكل</button>
+        <button class="fchip" type="button">مصروف</button>
+        <button class="fchip" type="button">دخل</button>
+      </div>
+
+      <div class="ledger-month active" id="ledger-dec">
+        <div class="month-sum"><span>الدخل <b class="num">14,000</b></span><span>المصروفات <b class="num">6,400</b></span><span>الفائض <b class="num" style="color:#34D399">7,600</b></span></div>
+        <div class="card" style="padding:4px 16px">
+          <div class="entry"><div class="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l1.5-5h15L21 9M3 9h18M3 9v11h18V9M9 20v-6h6v6"/></svg></div><div><div class="t">خضروات</div><div class="m">الغذاء · 8 ديسمبر</div></div><div class="amt expense num">−180</div></div>
+          <div class="entry"><div class="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M3 10h18M7 21a2 2 0 1 0 0-4 2 2 0 0 0 0 4zm10 0a2 2 0 1 0 0-4 2 2 0 0 0 0 4z"/></svg></div><div><div class="t">مواصلات</div><div class="m">المواصلات · 8 ديسمبر</div></div><div class="amt expense num">−120</div></div>
+          <div class="entry"><div class="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12a10 10 0 0 1 14 0M8 15a6 6 0 0 1 8 0"/><circle cx="12" cy="18" r="1" fill="currentColor"/></svg></div><div><div class="t">الإنترنت المنزلي</div><div class="m">الاتصالات · 6 ديسمبر</div></div><div class="amt expense num">−350</div></div>
+          <div class="entry"><div class="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V6a2 2 0 0 1 2-2h13v13H6a2 2 0 0 0-2 2zm0 0a2 2 0 0 0 2 2h13"/></svg></div><div><div class="t">دورة لغة إنجليزية</div><div class="m">التعليم · 5 ديسمبر</div></div><div class="amt expense num">−600</div></div>
+          <div class="entry"><div class="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 12h.01M18 12h.01"/></svg></div><div><div class="t">عمل حر</div><div class="m">عمل حر · 5 ديسمبر</div></div><div class="amt income num">+2,000</div></div>
+          <div class="entry"><div class="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1" fill="currentColor"/></svg></div><div><div class="t">ادخار شهري</div><div class="m">الادخار والاستثمار · 3 ديسمبر</div></div><div class="amt expense num">−1,500</div></div>
+          <div class="entry"><div class="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg></div><div><div class="t">الإيجار</div><div class="m">السكن · 1 ديسمبر</div></div><div class="amt expense num">−3,500</div></div>
+          <div class="entry"><div class="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 12h.01M18 12h.01"/></svg></div><div><div class="t">راتب شهر نوفمبر</div><div class="m">راتب · 1 ديسمبر</div></div><div class="amt income num">+12,000</div></div>
+        </div>
+      </div>
+
+      <div class="ledger-month" id="ledger-nov">
+        <div class="month-sum"><span>الدخل <b class="num">12,500</b></span><span>المصروفات <b class="num">11,900</b></span><span>الفائض <b class="num" style="color:#34D399">600</b></span></div>
+        <div class="card" style="padding:4px 16px">
+          <div class="entry"><div class="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 12h.01M18 12h.01"/></svg></div><div><div class="t">راتب شهر أكتوبر</div><div class="m">راتب · 1 نوفمبر</div></div><div class="amt income num">+11,500</div></div>
+          <div class="entry"><div class="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 12h.01M18 12h.01"/></svg></div><div><div class="t">عمل حر</div><div class="m">عمل حر · 15 نوفمبر</div></div><div class="amt income num">+1,000</div></div>
+          <div class="entry"><div class="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg></div><div><div class="t">الإيجار</div><div class="m">السكن · 1 نوفمبر</div></div><div class="amt expense num">−3,500</div></div>
+          <div class="entry"><div class="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l1.5-5h15L21 9M3 9h18M3 9v11h18V9M9 20v-6h6v6"/></svg></div><div><div class="t">مشتريات غذاء</div><div class="m">الغذاء · 10 نوفمبر</div></div><div class="amt expense num">−3,000</div></div>
+          <div class="summary-row"><div>قيود أخرى: 6 قيود</div><div class="amt num">−5,400</div></div>
+        </div>
+      </div>
+
+      <div class="ledger-month" id="ledger-oct">
+        <div class="month-sum"><span>الدخل <b class="num">13,000</b></span><span>المصروفات <b class="num">12,800</b></span><span>الفائض <b class="num" style="color:#34D399">200</b></span></div>
+        <div class="card" style="padding:4px 16px">
+          <div class="entry"><div class="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 12h.01M18 12h.01"/></svg></div><div><div class="t">راتب شهر سبتمبر</div><div class="m">راتب · 1 أكتوبر</div></div><div class="amt income num">+12,000</div></div>
+          <div class="entry"><div class="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 12h.01M18 12h.01"/></svg></div><div><div class="t">عمل حر</div><div class="m">عمل حر · 14 أكتوبر</div></div><div class="amt income num">+1,000</div></div>
+          <div class="entry"><div class="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg></div><div><div class="t">الإيجار</div><div class="m">السكن · 1 أكتوبر</div></div><div class="amt expense num">−3,500</div></div>
+          <div class="entry"><div class="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l1.5-5h15L21 9M3 9h18M3 9v11h18V9M9 20v-6h6v6"/></svg></div><div><div class="t">مشتريات غذاء</div><div class="m">الغذاء · 9 أكتوبر</div></div><div class="amt expense num">−3,300</div></div>
+          <div class="summary-row"><div>قيود أخرى: 7 قيود</div><div class="amt num">−6,000</div></div>
+        </div>
+      </div>
+
+      <div class="ledger-month" id="ledger-sep">
+        <div class="month-sum"><span>الدخل <b class="num">12,000</b></span><span>المصروفات <b class="num">11,200</b></span><span>الفائض <b class="num" style="color:#34D399">800</b></span></div>
+        <div class="card" style="padding:4px 16px">
+          <div class="entry"><div class="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 12h.01M18 12h.01"/></svg></div><div><div class="t">راتب شهر أغسطس</div><div class="m">راتب · 1 سبتمبر</div></div><div class="amt income num">+11,000</div></div>
+          <div class="entry"><div class="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 12h.01M18 12h.01"/></svg></div><div><div class="t">عمل حر</div><div class="m">عمل حر · 13 سبتمبر</div></div><div class="amt income num">+1,000</div></div>
+          <div class="entry"><div class="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg></div><div><div class="t">الإيجار</div><div class="m">السكن · 1 سبتمبر</div></div><div class="amt expense num">−3,500</div></div>
+          <div class="entry"><div class="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l1.5-5h15L21 9M3 9h18M3 9v11h18V9M9 20v-6h6v6"/></svg></div><div><div class="t">مشتريات غذاء</div><div class="m">الغذاء · 8 سبتمبر</div></div><div class="amt expense num">−2,600</div></div>
+          <div class="summary-row"><div>قيود أخرى: 6 قيود</div><div class="amt num">−5,100</div></div>
+        </div>
+      </div>
+
+      <div class="ledger-month" id="ledger-aug">
+        <div class="month-sum"><span>الدخل <b class="num">12,000</b></span><span>المصروفات <b class="num">10,500</b></span><span>الفائض <b class="num" style="color:#34D399">1,500</b></span></div>
+        <div class="card" style="padding:4px 16px">
+          <div class="entry"><div class="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 12h.01M18 12h.01"/></svg></div><div><div class="t">راتب شهر يوليو</div><div class="m">راتب · 1 أغسطس</div></div><div class="amt income num">+11,000</div></div>
+          <div class="entry"><div class="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 12h.01M18 12h.01"/></svg></div><div><div class="t">عمل حر</div><div class="m">عمل حر · 12 أغسطس</div></div><div class="amt income num">+1,000</div></div>
+          <div class="entry"><div class="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg></div><div><div class="t">الإيجار</div><div class="m">السكن · 1 أغسطس</div></div><div class="amt expense num">−3,500</div></div>
+          <div class="entry"><div class="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l1.5-5h15L21 9M3 9h18M3 9v11h18V9M9 20v-6h6v6"/></svg></div><div><div class="t">مشتريات غذاء</div><div class="m">الغذاء · 7 أغسطس</div></div><div class="amt expense num">−2,000</div></div>
+          <div class="summary-row"><div>قيود أخرى: 5 قيود</div><div class="amt num">−5,000</div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ الإحصائيات ============ -->
+    <section id="screen-stats" class="screen">
+      <div class="filter-row" id="stats-periods">
+        <button class="fchip sel" type="button" data-period="dec" onclick="showStatsPeriod('dec')">ديسمبر</button>
+        <button class="fchip" type="button" data-period="q3" onclick="showStatsPeriod('q3')">آخر 3 أشهر</button>
+        <button class="fchip" type="button" data-period="year" onclick="showStatsPeriod('year')">2026</button>
+      </div>
+
+      <div class="stat-grid" id="stats-summary"></div>
+
+      <h3>الدخل مقابل المصروفات · أغسطس – ديسمبر</h3>
+      <div class="card">
+        <div style="display:flex;gap:16px;font-size:13px;color:#94A3B8;margin-bottom:8px">
+          <span><span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:#10B981"></span> الدخل</span>
+          <span><span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:#F59E0B"></span> المصروفات</span>
+        </div>
+        <svg width="100%" viewBox="0 0 280 150" style="display:block">
+          <line x1="8" y1="128" x2="272" y2="128" stroke="#334155" stroke-width="1"/>
+          <rect x="16" y="25" width="18" height="103" rx="3" fill="#10B981"/>
+          <rect x="38" y="38" width="18" height="90" rx="3" fill="#F59E0B"/>
+          <rect x="66" y="25" width="18" height="103" rx="3" fill="#10B981"/>
+          <rect x="88" y="32" width="18" height="96" rx="3" fill="#F59E0B"/>
+          <rect x="116" y="17" width="18" height="111" rx="3" fill="#10B981"/>
+          <rect x="138" y="18" width="18" height="110" rx="3" fill="#F59E0B"/>
+          <rect x="166" y="21" width="18" height="107" rx="3" fill="#10B981"/>
+          <rect x="188" y="26" width="18" height="102" rx="3" fill="#F59E0B"/>
+          <rect x="216" y="8" width="18" height="120" rx="3" fill="#10B981"/>
+          <rect x="238" y="73" width="18" height="55" rx="3" fill="#F59E0B"/>
+          <text x="25" y="143" text-anchor="middle" font-size="10" fill="#94A3B8">أغسطس</text>
+          <text x="75" y="143" text-anchor="middle" font-size="10" fill="#94A3B8">سبتمبر</text>
+          <text x="125" y="143" text-anchor="middle" font-size="10" fill="#94A3B8">أكتوبر</text>
+          <text x="175" y="143" text-anchor="middle" font-size="10" fill="#94A3B8">نوفمبر</text>
+          <text x="225" y="143" text-anchor="middle" font-size="10" fill="#94A3B8">ديسمبر</text>
+        </svg>
+      </div>
+
+      <h3>معدل الادخار عبر الأشهر</h3>
+      <div class="card">
+        <div style="display:flex;align-items:flex-end;gap:14px;height:96px">
+          <div style="flex:1;text-align:center"><div style="height:50px;background:#10B981;border-radius:6px 6px 0 0"></div><div style="font-size:12px;color:#94A3B8;margin-top:6px">أغسطس<br><b style="color:#F1F5F9">8.3%</b></div></div>
+          <div style="flex:1;text-align:center"><div style="height:30px;background:#10B981;border-radius:6px 6px 0 0;opacity:.75"></div><div style="font-size:12px;color:#94A3B8;margin-top:6px">سبتمبر<br><b style="color:#F1F5F9">5.0%</b></div></div>
+          <div style="flex:1;text-align:center"><div style="height:19px;background:#10B981;border-radius:6px 6px 0 0;opacity:.55"></div><div style="font-size:12px;color:#94A3B8;margin-top:6px">أكتوبر<br><b style="color:#F1F5F9">3.1%</b></div></div>
+          <div style="flex:1;text-align:center"><div style="height:24px;background:#10B981;border-radius:6px 6px 0 0;opacity:.65"></div><div style="font-size:12px;color:#94A3B8;margin-top:6px">نوفمبر<br><b style="color:#F1F5F9">4.0%</b></div></div>
+          <div style="flex:1;text-align:center"><div style="height:64px;background:#F59E0B;border-radius:6px 6px 0 0"></div><div style="font-size:12px;color:#94A3B8;margin-top:6px">ديسمبر<br><b style="color:#F1F5F9">10.7%</b></div></div>
+        </div>
+        <div class="muted" style="margin-top:10px">ديسمبر أفضل شهر ادخارًا حتى الآن.</div>
+      </div>
+
+      <div class="stat-grid" style="margin-top:16px">
+        <div class="stat"><div class="l">أفضل شهر فائضًا</div><div class="v" style="font-size:16px">ديسمبر · +7,600</div></div>
+        <div class="stat"><div class="l">أكثر شهر إنفاقًا</div><div class="v" style="font-size:16px">أكتوبر · 12,800</div></div>
+      </div>
+
+      <h3>ترتيب المصروفات حسب النوع</h3>
+      <div class="card" style="padding:4px 16px" id="stats-cats"></div>
+
+      <h3>الدخل حسب المصدر</h3>
+      <div class="card" style="padding:4px 16px" id="stats-srcs"></div>
+
+      <h3 id="stats-split-title">تقسيم 50/30/20</h3>
+      <div class="card">
+        <div class="stack-bar" id="stats-split-bar"></div>
+        <div id="stats-split-legend"></div>
+      </div>
+
+      <h3>أشهر السنة</h3>
+      <div class="months-grid">
+        <button class="month-tile empty" type="button"><div class="name">يناير</div><div class="surplus">لا بيانات</div></button>
+        <button class="month-tile empty" type="button"><div class="name">فبراير</div><div class="surplus">لا بيانات</div></button>
+        <button class="month-tile empty" type="button"><div class="name">مارس</div><div class="surplus">لا بيانات</div></button>
+        <button class="month-tile empty" type="button"><div class="name">أبريل</div><div class="surplus">لا بيانات</div></button>
+        <button class="month-tile empty" type="button"><div class="name">مايو</div><div class="surplus">لا بيانات</div></button>
+        <button class="month-tile empty" type="button"><div class="name">يونيو</div><div class="surplus">لا بيانات</div></button>
+        <button class="month-tile empty" type="button"><div class="name">يوليو</div><div class="surplus">لا بيانات</div></button>
+        <button class="month-tile" type="button" onclick="openMonth('aug')"><div class="name">أغسطس</div><div class="surplus num">+1,500</div></button>
+        <button class="month-tile" type="button" onclick="openMonth('sep')"><div class="name">سبتمبر</div><div class="surplus num">+800</div></button>
+        <button class="month-tile" type="button" onclick="openMonth('oct')"><div class="name">أكتوبر</div><div class="surplus num">+200</div></button>
+        <button class="month-tile" type="button" onclick="openMonth('nov')"><div class="name">نوفمبر</div><div class="surplus num">+600</div></button>
+        <button class="month-tile" type="button" onclick="openMonth('dec')"><div class="name">ديسمبر</div><div class="surplus num">+7,600</div></button>
+      </div>
+      <div class="muted" style="margin-top:8px">اضغطي على أي شهر فيه بيانات لعرض إحصائياته كاملة.</div>
+
+      <div style="margin-top:16px"><button class="btn amber wide" type="button">تصدير التقرير CSV</button></div>
+    </section>
+
+    <!-- ============ إحصائيات شهر ============ -->
+    <section id="screen-month" class="screen">
+      <button class="back-btn" type="button" onclick="showScreen('stats')">‹ رجوع إلى الإحصائيات</button>
+      <h3 id="month-title" style="margin-top:0">إحصائيات الشهر</h3>
+      <div class="stat-grid" id="month-stats"></div>
+      <h3>ترتيب المصروفات حسب النوع</h3>
+      <div class="card" style="padding:4px 16px" id="month-cats"></div>
+      <h3>الدخل حسب المصدر</h3>
+      <div class="card" style="padding:4px 16px" id="month-srcs"></div>
+      <h3 id="month-split-title">تقسيم 50/30/20</h3>
+      <div class="card">
+        <div class="stack-bar" id="month-split-bar"></div>
+        <div id="month-split-legend"></div>
+      </div>
+    </section>
+
+    <!-- ============ المزيد ============ -->
+    <section id="screen-more" class="screen">
+      <h3 style="margin-top:4px">المزيد</h3>
+      <button class="hub-row" type="button" onclick="showScreen('planning')">
+        <div class="ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1" fill="currentColor"/></svg></div>
+        <div><div class="t">الميزانيات والأهداف</div><div class="d">حدود الإنفاق · هدف الادخار · التقسيمة</div></div>
+        <span class="chev">‹</span>
+      </button>
+      <button class="hub-row" type="button" onclick="showScreen('categories')">
+        <div class="ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h10"/><circle cx="19" cy="18" r="2"/></svg></div>
+        <div><div class="t">الأنواع والبنود</div><div class="d">إضافة نوع أو بند · وسوم الاحتياجات والرغبات</div></div>
+        <span class="chev">‹</span>
+      </button>
+      <button class="hub-row" type="button" onclick="showScreen('recurring')">
+        <div class="ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-9-9"/><path d="M21 3v6h-6"/></svg></div>
+        <div><div class="t">القيود المتكررة</div><div class="d">الإيجار شهريًا · يوم 1 · 3,500</div></div>
+        <span class="chev">‹</span>
+      </button>
+      <button class="hub-row" type="button" onclick="showScreen('owners')">
+        <div class="ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg></div>
+        <div><div class="t">المالكون وسجل التدقيق</div><div class="d">أحمد + سارة · آخر التعديلات</div></div>
+        <span class="chev">‹</span>
+      </button>
+      <button class="hub-row" type="button" onclick="showScreen('settings')">
+        <div class="ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.07-.4.1-.8.1-1.2z"/></svg></div>
+        <div><div class="t">الإعدادات</div><div class="d">الأسرة · العملة · الوصول · البيانات</div></div>
+        <span class="chev">‹</span>
+      </button>
+    </section>
+
+    <!-- ============ الميزانيات والأهداف ============ -->
+    <section id="screen-planning" class="screen">
+      <button class="back-btn" type="button" onclick="showScreen('more')">‹ رجوع إلى المزيد</button>
+      <h3 style="margin-top:0">هدف الادخار الشهري</h3>
+      <div class="card">
+        <div class="pace">
+          <div><div style="font-weight:700">1,500 من 2,000</div><div class="muted">معدل الادخار 10.7%</div></div>
+          <div class="v num" style="color:#34D399">75%</div>
+        </div>
+        <div class="bar"><div style="width:75%"></div></div>
+        <div class="muted" style="margin-top:6px">بقي 500 لبلوغ هدف ديسمبر.</div>
+      </div>
+
+      <h3>ميزانيات الشهر</h3>
+      <div class="card" style="padding:6px 16px">
+        <div class="ring-wrap">
+          <svg class="ring" width="64" height="64" viewBox="0 0 64 64">
+            <circle cx="32" cy="32" r="26" fill="none" stroke="#334155" stroke-width="7"/>
+            <circle cx="32" cy="32" r="26" fill="none" stroke="#F59E0B" stroke-width="7"
+              stroke-dasharray="142.9 163.4" transform="rotate(-90 32 32)" stroke-linecap="round"/>
+            <text x="32" y="36" text-anchor="middle" font-size="11" font-weight="700" fill="#F1F5F9">87.5%</text>
+          </svg>
+          <div><div style="font-weight:700">السكن</div><div class="muted">صُرف 3,500 من 4,000</div></div>
+        </div>
+        <div class="ring-wrap">
+          <svg class="ring" width="64" height="64" viewBox="0 0 64 64">
+            <circle cx="32" cy="32" r="26" fill="none" stroke="#334155" stroke-width="7"/>
+            <circle cx="32" cy="32" r="26" fill="none" stroke="#10B981" stroke-width="7"
+              stroke-dasharray="29.4 163.4" transform="rotate(-90 32 32)" stroke-linecap="round"/>
+            <text x="32" y="36" text-anchor="middle" font-size="12" font-weight="700" fill="#F1F5F9">18%</text>
+          </svg>
+          <div><div style="font-weight:700">الغذاء</div><div class="muted">صُرف 180 من 1,000</div></div>
+        </div>
+      </div>
+      <div style="margin-top:12px"><button class="btn ghost wide" type="button">+ تحديد ميزانية</button></div>
+
+      <h3>التقسيمة والتنبيهات</h3>
+      <div class="card" style="padding:4px 16px">
+        <div class="set-row"><span class="t">تقسيمة الاحتياجات / الرغبات / الادخار</span><span class="v">50 / 30 / 20</span></div>
+        <div class="set-row"><span class="t">تنبيه معدل الادخار</span><span class="v">10%، 20%، 50%</span></div>
+        <div class="set-row"><span class="t">تنبيه الميزانية</span><span class="v">80%، 100%</span></div>
+      </div>
+    </section>
+
+    <!-- ============ الأنواع والبنود ============ -->
+    <section id="screen-categories" class="screen">
+      <button class="back-btn" type="button" onclick="showScreen('more')">‹ رجوع إلى المزيد</button>
+      <input class="search" type="search" placeholder="ابحث عن نوع أو بند…">
+      <div class="group-head"><span class="dot" style="background:#10B981"></span>احتياجات</div>
+      <div class="card" style="padding:4px 16px">
+        <div class="mrow"><div><div class="t">السكن</div><div class="m">بند واحد · الإيجار</div></div></div>
+        <div class="mrow"><div><div class="t">الغذاء</div><div class="m">8 بنود · خضروات، فول…</div></div></div>
+        <div class="mrow"><div><div class="t">التعليم</div><div class="m">بند واحد · دورة لغة</div></div></div>
+        <div class="mrow"><div><div class="t">الاتصالات</div><div class="m">بندان · الإنترنت…</div></div></div>
+        <div class="mrow"><div><div class="t">المواصلات</div><div class="m">بند واحد · مواصلات</div></div></div>
+      </div>
+      <div class="group-head"><span class="dot" style="background:#F59E0B"></span>رغبات</div>
+      <div class="card" style="padding:4px 16px">
+        <div class="mrow"><div><div class="t">الكماليات</div><div class="m">بندان · هدية…</div></div></div>
+      </div>
+      <div class="group-head"><span class="dot" style="background:#38BDF8"></span>ادخار</div>
+      <div class="card" style="padding:4px 16px">
+        <div class="mrow"><div><div class="t">الادخار والاستثمار</div><div class="m">بند واحد · ادخار شهري</div></div></div>
+      </div>
+      <div style="margin-top:12px"><button class="btn ghost wide" type="button">+ إضافة نوع جديد</button></div>
+    </section>
+
+    <!-- ============ القيود المتكررة ============ -->
+    <section id="screen-recurring" class="screen">
+      <button class="back-btn" type="button" onclick="showScreen('more')">‹ رجوع إلى المزيد</button>
+      <h3 style="margin-top:0">القيود المتكررة</h3>
+      <div class="card" style="padding:4px 16px">
+        <div class="mrow"><div><div class="t">الإيجار</div><div class="m">شهريًا · يوم 1 · 3,500 · السكن</div></div><div class="end" style="color:#34D399;font-weight:700">نشطة</div></div>
+      </div>
+      <div class="muted" style="margin-top:10px">تُنشأ القيود المتكررة تلقائيًا في موعدها، ويصلك إشعار عند إنشائها.</div>
+      <div style="margin-top:12px"><button class="btn ghost wide" type="button">+ قيد متكرر جديد</button></div>
+    </section>
+
+    <!-- ============ المالكون وسجل التدقيق ============ -->
+    <section id="screen-owners" class="screen">
+      <button class="back-btn" type="button" onclick="showScreen('more')">‹ رجوع إلى المزيد</button>
+      <h3 style="margin-top:0">المالكون</h3>
+      <div class="card" style="padding:4px 16px">
+        <div class="mrow"><div class="avatar" style="width:36px;height:36px;font-size:15px;border-width:0">أ</div><div><div class="t">أحمد</div><div class="m">المالك</div></div></div>
+        <div class="mrow"><div class="avatar" style="width:36px;height:36px;font-size:15px;background:linear-gradient(135deg,#F59E0B,#F97316);border-width:0">س</div><div><div class="t">سارة</div><div class="m">مالكة مشاركة</div></div></div>
+      </div>
+      <h3>سجل التدقيق</h3>
+      <div class="card" style="padding:4px 16px">
+        <div class="mrow"><div><div class="t">أحمد أضاف دخلًا</div><div class="m">راتب · 12,000 · 1 ديسمبر</div></div></div>
+        <div class="mrow"><div><div class="t">سارة أضافت مصروفًا</div><div class="m">خضروات · 180 · 8 ديسمبر</div></div></div>
+      </div>
+    </section>
+
+    <!-- ============ الإعدادات ============ -->
+    <section id="screen-settings" class="screen">
+      <button class="back-btn" type="button" onclick="showScreen('more')">‹ رجوع إلى المزيد</button>
+      <h3 style="margin-top:0">الأسرة</h3>
+      <div class="card" style="padding:4px 16px">
+        <div class="set-row"><span class="t"><span class="set-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg></span>اسم الأسرة</span><span class="v">أسرة أحمد</span></div>
+        <div class="set-row"><span class="t"><span class="set-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>عملة الأساس</span><span class="v">EGP</span></div>
+        <div class="set-row"><span class="t"><span class="set-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>المنطقة الزمنية</span><span class="v">Africa/Cairo</span></div>
+      </div>
+      <h3>الوصول</h3>
+      <div class="card" style="padding:4px 16px">
+        <div class="set-row"><span class="t"><span class="set-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg></span>المعرّفات المسموح بها</span><span class="v num">123456789، 987654321</span></div>
+        <div class="set-row"><span class="t"><span class="set-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="M10.85 12.15L19 4M15 5l3 3M18 8l2 2"/></svg></span>المالكون</span><span class="v">أحمد + سارة</span></div>
+      </div>
+      <h3>البيانات</h3>
+      <div class="card" style="padding:4px 16px">
+        <div class="set-row"><span class="t"><span class="set-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-9-9"/><path d="M21 3v6h-6"/></svg></span>أسعار الصرف</span><span class="v">محدَّثة · 2026-12-08</span></div>
+      </div>
+      <div style="margin-top:14px"><button class="btn amber wide" type="button">نسخ احتياطي الآن</button></div>
+      <div class="muted" style="text-align:center;margin-top:10px">نسخة أسبوعية تلقائية كل جمعة</div>
+    </section>
+
+    <!-- ============ إضافة قيد ============ -->
+    <section id="screen-add" class="screen">
+      <button class="back-btn" type="button" onclick="showScreen('home')">‹ رجوع إلى الرئيسية</button>
+      <div class="segmented">
+        <button type="button" id="seg-exp" class="sel" onclick="openAdd('expense')">مصروف</button>
+        <button type="button" id="seg-inc" onclick="openAdd('income')">دخل</button>
+      </div>
+      <input id="add-amount" class="amount-input" type="text" inputmode="decimal" placeholder="0.00" value="">
+      <div class="muted" style="text-align:center;margin-top:6px">العملة: EGP · التاريخ: 8 ديسمبر 2026</div>
+
+      <div id="add-cats">
+        <label class="field">النوع</label>
+        <div class="chip-pick">
+          <button type="button" class="pick sel">السكن</button>
+          <button type="button" class="pick">الغذاء</button>
+          <button type="button" class="pick">المواصلات</button>
+          <button type="button" class="pick">الاتصالات</button>
+          <button type="button" class="pick">التعليم</button>
+          <button type="button" class="pick">الصحة</button>
+          <button type="button" class="pick">الكماليات</button>
+        </div>
+        <label class="field">البند</label>
+        <div class="chip-pick">
+          <button type="button" class="pick sel">الإيجار</button>
+          <button type="button" class="pick">خضروات</button>
+          <button type="button" class="pick">فول</button>
+          <button type="button" class="pick">خبز</button>
+          <button type="button" class="pick">دورة لغة</button>
+        </div>
+      </div>
+      <div id="add-sources" style="display:none">
+        <label class="field">المصدر</label>
+        <div class="chip-pick">
+          <button type="button" class="pick sel">راتب</button>
+          <button type="button" class="pick">عمل حر</button>
+          <button type="button" class="pick">أخرى</button>
+        </div>
+      </div>
+
+      <label class="field">ملاحظة</label>
+      <input class="txt" type="text" placeholder="اختياري…">
+      <div style="margin-top:18px"><button class="btn wide" type="button" id="add-save">حفظ المصروف</button></div>
+    </section>
+  </main>
+
+  <nav class="bottom-nav" id="bottom-nav">
+    <button type="button" data-screen="home" class="active" onclick="showScreen('home')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg>
+      الرئيسية
+    </button>
+    <button type="button" data-screen="ledger" onclick="showScreen('ledger')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>
+      القيود
+    </button>
+    <button type="button" class="add-tab" onclick="openAdd('expense')" aria-label="إضافة قيد">
+      <span class="circle">+</span><span class="lbl">إضافة</span>
+    </button>
+    <button type="button" data-screen="stats" onclick="showScreen('stats')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
+      الإحصائيات
+    </button>
+    <button type="button" data-screen="more" onclick="showScreen('more')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="19" cy="12" r="1.6" fill="currentColor"/></svg>
+      المزيد
+    </button>
+  </nav>
+</div>
+<script>
+  var MAIN = ['home', 'ledger', 'stats', 'more'];
+  function showScreen(name) {
+    document.querySelectorAll('section.screen').forEach(function (s) { s.classList.remove('active'); });
+    var el = document.getElementById('screen-' + name);
+    if (el) el.classList.add('active');
+    var isMain = MAIN.indexOf(name) !== -1;
+    document.getElementById('bottom-nav').classList.toggle('hidden', !isMain);
+    document.querySelectorAll('#bottom-nav button').forEach(function (b) {
+      b.classList.toggle('active', b.dataset.screen === name);
+    });
+    window.scrollTo(0, 0);
+  }
+  function openAdd(kind) {
+    var exp = kind === 'expense';
+    document.getElementById('seg-exp').classList.toggle('sel', exp);
+    document.getElementById('seg-inc').classList.toggle('sel', !exp);
+    document.getElementById('seg-inc').classList.toggle('inc', !exp);
+    document.getElementById('add-save').textContent = exp ? 'حفظ المصروف' : 'حفظ الدخل';
+    document.getElementById('add-cats').style.display = exp ? '' : 'none';
+    document.getElementById('add-sources').style.display = exp ? 'none' : '';
+    showScreen('add');
+  }
+  function showLedgerMonth(key) {
+    document.querySelectorAll('#ledger-months .fchip').forEach(function (b) {
+      b.classList.toggle('sel', b.dataset.month === key);
+    });
+    document.querySelectorAll('.ledger-month').forEach(function (m) { m.classList.remove('active'); });
+    var el = document.getElementById('ledger-' + key);
+    if (el) el.classList.add('active');
+  }
+  /* بيانات وهمية — للمعاينة فقط */
+  var MONTHS = {
+    aug: { name: 'أغسطس', income: 12000, expenses: 10500, surplus: 1500, surplusRate: '12.5%', savingsRate: '8.3%', dailyAvg: 339, largest: 'الإيجار · 3,500', topDay: '1 أغسطس · 3,500',
+      cats: [['السكن', 3500], ['الغذاء', 2000], ['الكماليات', 1200], ['المواصلات', 900], ['التعليم', 800], ['الاتصالات', 600], ['الصحة', 500], ['الادخار والاستثمار', 1000]],
+      srcs: [['راتب', 11000], ['عمل حر', 1000]],
+      split: [['احتياجات', 8300, '#10B981'], ['رغبات', 1200, '#F59E0B'], ['ادخار', 1000, '#0D9488']] },
+    sep: { name: 'سبتمبر', income: 12000, expenses: 11200, surplus: 800, surplusRate: '6.7%', savingsRate: '5.0%', dailyAvg: 373, largest: 'الإيجار · 3,500', topDay: '1 سبتمبر · 3,500',
+      cats: [['السكن', 3500], ['الغذاء', 2600], ['الكماليات', 1500], ['المواصلات', 1000], ['التعليم', 900], ['الاتصالات', 650], ['الصحة', 450], ['الادخار والاستثمار', 600]],
+      srcs: [['راتب', 11000], ['عمل حر', 1000]],
+      split: [['احتياجات', 9100, '#10B981'], ['رغبات', 1500, '#F59E0B'], ['ادخار', 600, '#0D9488']] },
+    oct: { name: 'أكتوبر', income: 13000, expenses: 12800, surplus: 200, surplusRate: '1.5%', savingsRate: '3.1%', dailyAvg: 413, largest: 'الإيجار · 3,500', topDay: '1 أكتوبر · 3,500',
+      cats: [['السكن', 3500], ['الغذاء', 3300], ['الكماليات', 2000], ['التعليم', 1200], ['المواصلات', 1100], ['الاتصالات', 700], ['الصحة', 600], ['الادخار والاستثمار', 400]],
+      srcs: [['راتب', 12000], ['عمل حر', 1000]],
+      split: [['احتياجات', 10400, '#10B981'], ['رغبات', 2000, '#F59E0B'], ['ادخار', 400, '#0D9488']] },
+    nov: { name: 'نوفمبر', income: 12500, expenses: 11900, surplus: 600, surplusRate: '4.8%', savingsRate: '4.0%', dailyAvg: 397, largest: 'الإيجار · 3,500', topDay: '1 نوفمبر · 3,500',
+      cats: [['السكن', 3500], ['الغذاء', 3000], ['الكماليات', 1800], ['التعليم', 1000], ['المواصلات', 950], ['الاتصالات', 650], ['الصحة', 500], ['الادخار والاستثمار', 500]],
+      srcs: [['راتب', 11500], ['عمل حر', 1000]],
+      split: [['احتياجات', 9600, '#10B981'], ['رغبات', 1800, '#F59E0B'], ['ادخار', 500, '#0D9488']] },
+    dec: { name: 'ديسمبر', income: 14000, expenses: 6400, surplus: 7600, surplusRate: '54.3%', savingsRate: '10.7%', dailyAvg: 800, largest: 'الإيجار · 3,500', topDay: '1 ديسمبر · 3,500',
+      cats: [['السكن', 3500], ['الادخار والاستثمار', 1500], ['التعليم', 600], ['الاتصالات', 350], ['الغذاء', 180], ['الكماليات', 150], ['المواصلات', 120]],
+      srcs: [['راتب', 12000], ['عمل حر', 2000]],
+      split: [['احتياجات', 4750, '#10B981'], ['رغبات', 150, '#F59E0B'], ['ادخار', 1500, '#0D9488']] }
+  };
+  var STATS = {
+    dec: { label: 'ديسمبر', income: 14000, expenses: 6400, surplus: 7600, surplusRate: '54.3%', savingsRate: '10.7%', dailyAvg: 800, largest: 'الإيجار · 3,500', topDay: '1 ديسمبر · 3,500',
+      cats: [['السكن', 3500], ['الادخار والاستثمار', 1500], ['التعليم', 600], ['الاتصالات', 350], ['الغذاء', 180], ['الكماليات', 150], ['المواصلات', 120]],
+      srcs: [['راتب', 12000], ['عمل حر', 2000]],
+      split: [['احتياجات', 4750, '#10B981'], ['رغبات', 150, '#F59E0B'], ['ادخار', 1500, '#0D9488']] },
+    q3: { label: 'آخر 3 أشهر', income: 39500, expenses: 31100, surplus: 8400, surplusRate: '21.3%', savingsRate: '6.1%', dailyAvg: 338, largest: 'الإيجار · 3,500', topDay: '1 أكتوبر · 3,500',
+      cats: [['السكن', 10500], ['الغذاء', 6480], ['الكماليات', 3950], ['التعليم', 2800], ['المواصلات', 2170], ['الاتصالات', 1700], ['الصحة', 1100], ['الادخار والاستثمار', 2400]],
+      srcs: [['راتب', 37500], ['عمل حر', 2000]],
+      split: [['احتياجات', 24750, '#10B981'], ['رغبات', 3950, '#F59E0B'], ['ادخار', 2400, '#0D9488']] },
+    year: { label: '2026', income: 63500, expenses: 52800, surplus: 10700, surplusRate: '16.9%', savingsRate: '6.3%', dailyAvg: 406, largest: 'الإيجار · 3,500', topDay: '1 أكتوبر · 3,500',
+      cats: [['السكن', 17500], ['الغذاء', 11080], ['الكماليات', 6650], ['التعليم', 4500], ['المواصلات', 4070], ['الاتصالات', 2950], ['الصحة', 2050], ['الادخار والاستثمار', 4000]],
+      srcs: [['راتب', 57500], ['عمل حر', 6000]],
+      split: [['احتياجات', 42150, '#10B981'], ['رغبات', 6650, '#F59E0B'], ['ادخار', 4000, '#0D9488']] }
+  };
+  var AR_RANK = ['١', '٢', '٣', '٤', '٥', '٦', '٧', '٨'];
+  function fmt(n) { return n.toLocaleString('en-US'); }
+  function pct(part, total) { return (part / total * 100).toFixed(1) + '%'; }
+  function summaryHtml(d) {
+    var stats = [
+      ['الدخل', fmt(d.income), false], ['المصروفات', fmt(d.expenses), true],
+      ['الفائض', fmt(d.surplus), false], ['معدل الفائض', d.surplusRate, false],
+      ['معدل الادخار', d.savingsRate, false], ['متوسط يومي', fmt(d.dailyAvg), false],
+      ['أكبر مصروف', d.largest, false], ['أكثر يوم تكلفة', d.topDay, false]
+    ];
+    var html = '';
+    stats.forEach(function (s) {
+      var style = s[2] ? ' style="color:#FBBF24"' : '';
+      var vstyle = (s[0] === 'أكبر مصروف' || s[0] === 'أكثر يوم تكلفة') ? ' style="font-size:16px"' : '';
+      html += '<div class="stat"><div class="l">' + s[0] + '</div><div class="v num"' + vstyle + style + '>' + s[1] + '</div></div>';
+    });
+    return html;
+  }
+  function catsHtml(d, barClass) {
+    var cats = d.cats.slice().sort(function (a, b) { return b[1] - a[1]; });
+    var ch = '';
+    cats.forEach(function (c, i) {
+      ch += '<div class="rank-row"><div class="rank-num">' + AR_RANK[i] + '</div><div class="rank-body"><div class="top"><span class="n">' + c[0] + '</span><span><span class="p">' + pct(c[1], d.expenses) + ' · </span><span class="a num">' + fmt(c[1]) + '</span></span></div><div class="bar' + (barClass ? ' ' + barClass : '') + '"><div style="width:' + (c[1] / d.expenses * 100) + '%"></div></div></div></div>';
+    });
+    return ch;
+  }
+  function srcsHtml(d) {
+    var sh = '';
+    d.srcs.forEach(function (s, i) {
+      sh += '<div class="rank-row"><div class="rank-num">' + AR_RANK[i] + '</div><div class="rank-body"><div class="top"><span class="n">' + s[0] + '</span><span><span class="p">' + pct(s[1], d.income) + ' · </span><span class="a num">' + fmt(s[1]) + '</span></span></div><div class="bar"><div style="width:' + (s[1] / d.income * 100) + '%"></div></div></div></div>';
+    });
+    return sh;
+  }
+  function splitHtml(d) {
+    var bh = '', lh = '';
+    d.split.forEach(function (g) {
+      bh += '<div style="width:' + (g[1] / d.expenses * 100) + '%;background:' + g[2] + '"></div>';
+      lh += '<div class="legend-row"><span class="dot" style="background:' + g[2] + '"></span>' + g[0] + '<span class="pct">' + pct(g[1], d.expenses) + '</span><span class="amt num">' + fmt(g[1]) + '</span></div>';
+    });
+    return { bar: bh, legend: lh };
+  }
+  function showStatsPeriod(key) {
+    var d = STATS[key];
+    if (!d) return;
+    document.querySelectorAll('#stats-periods .fchip').forEach(function (b) {
+      b.classList.toggle('sel', b.dataset.period === key);
+    });
+    document.getElementById('stats-summary').innerHTML = summaryHtml(d);
+    document.getElementById('stats-cats').innerHTML = catsHtml(d);
+    document.getElementById('stats-srcs').innerHTML = srcsHtml(d);
+    document.getElementById('stats-split-title').textContent = 'تقسيم 50/30/20 · ' + d.label;
+    var sp = splitHtml(d);
+    document.getElementById('stats-split-bar').innerHTML = sp.bar;
+    document.getElementById('stats-split-legend').innerHTML = sp.legend;
+  }
+  function openMonth(key) {
+    var m = MONTHS[key];
+    if (!m) return;
+    document.getElementById('month-title').textContent = 'إحصائيات ' + m.name + ' 2026';
+    document.getElementById('month-stats').innerHTML = summaryHtml(m);
+    document.getElementById('month-cats').innerHTML = catsHtml(m);
+    document.getElementById('month-srcs').innerHTML = srcsHtml(m);
+    document.getElementById('month-split-title').textContent = 'تقسيم 50/30/20 · ' + m.name;
+    var sp = splitHtml(m);
+    document.getElementById('month-split-bar').innerHTML = sp.bar;
+    document.getElementById('month-split-legend').innerHTML = sp.legend;
+    showScreen('month');
+  }
+  document.querySelectorAll('.pick').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var sibs = b.parentElement.querySelectorAll('.pick');
+      sibs.forEach(function (x) { x.classList.remove('sel'); });
+      b.classList.add('sel');
+    });
+  });
+  showStatsPeriod('dec');
+</script>
+</body>
+</html>
