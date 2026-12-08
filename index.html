@@ -1673,6 +1673,13 @@ async function renderSettings() {
     '<p class="muted">تغيير عملة الأساس يبدّل عملة عرض الإجماليات فقط: كل قيد يحتفظ بمبلغه وعملته الأصلية وسعر صرفه المثبَّت، وتُعاد حساب المبالغ المحوَّلة فقط بأسعار تواريخ القيود (§6.4).</p>' +
     (state.isOwner ? '<div class="row"><button id="st-base-save" type="button">تغيير عملة الأساس</button></div>' : '') + '</div>';
   if (state.restatedAt) html += '<div class="banner">أُعيد حساب الإجماليات بعملة الأساس الجديدة وفق أسعار ' + esc(fmtDate(String(state.restatedAt).slice(0, 10))) + '.</div>';
+  const srRaw = s.savingsRateAlertThresholds;
+  const srVal = (srRaw !== undefined && srRaw !== null && srRaw !== '') ? (Array.isArray(srRaw) ? srRaw.join('، ') : String(srRaw)) : '';
+  html += '<div class="inline-form"><h3>تنبيه معدل الادخار</h3>' +
+    '<p class="muted">يصلكِ تنبيه لكل نسبة ينزل معدل ادخار الشهر الحالي عنها. اكتبي أكثر من نسبة مفصولة بفاصلة، مثلًا: 20، 15، 10. اتركيه فارغًا لتعطيل التنبيه.</p>' +
+    '<label class="field" for="st-savings-rate">نبّهني إذا قلّ معدل الادخار عن %</label>' +
+    '<input id="st-savings-rate" type="text" inputmode="decimal" dir="ltr" placeholder="مثال: 20، 15، 10" value="' + esc(srVal) + '"' + (state.isOwner ? '' : ' disabled') + '>' +
+    (state.isOwner ? '<div class="row"><button id="st-savings-rate-save" type="button">حفظ التنبيه</button></div>' : '') + '</div>';
   html += '<div class="inline-form"><h3>المالكون</h3>' +
     '<p class="muted">المالك الإضافي يعدّل كل ما يعدّله المالك الأساسي. المالك الأساسي لا يُزال من التطبيق؛ ونقله يدوي من الشيت.</p>' +
     (ownersList.length ? ownersList.map(id =>
@@ -1715,6 +1722,14 @@ async function renderSettings() {
         toast('تم تغيير عملة الأساس — أُعيد حساب الإجماليات.');
         renderSettings();
       } catch (e) { showAlertMsg(errMessage(e)); document.getElementById('st-base').value = state.baseCurrency; }
+    };
+    document.getElementById('st-savings-rate-save').onclick = async () => {
+      const v = document.getElementById('st-savings-rate').value.trim();
+      try {
+        const r = await api('updateSettings', { savingsRateAlertThresholds: v });
+        state.settingsFull = r; toast(v === '' ? 'تم تعطيل تنبيه معدل الادخار.' : 'تم حفظ تنبيه معدل الادخار.');
+        renderSettings();
+      } catch (e) { showAlertMsg(errMessage(e)); }
     };
     document.getElementById('st-add-id-save').onclick = async () => {
       const id = document.getElementById('st-add-id').value.trim();
