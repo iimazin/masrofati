@@ -1389,6 +1389,13 @@ function renderYear() {
   const byCat = d.byCategory || [];
   const maxCat = Math.max(0, ...byCat.map(c => c.total || 0));
   const totExp = totals.expenses || 0;
+  // تقسيمة 50/30/20 السنوية (v2.3.2): قبل التفصيل حسب النوع، بنفس شكل التقرير.
+  const byGroup = d.byGroup || {};
+  const split = (d.split && d.split.length === 3) ? d.split : ((state.settingsFull && state.settingsFull.needsWantsSavingsSplit) || [50, 30, 20]);
+  const groupBarY = (label, val) => '<div class="bar-row"><div class="bar-label"><span>' + esc(label) + '</span><span>' + esc(fmtMoney(val, state.baseCurrency)) + ' · ' + fmtPct(totExp ? val / totExp : 0) + '</span></div><div class="bar"><div style="width:' + (totExp ? Math.round(val / totExp * 100) : 0) + '%"></div></div></div>';
+  html += '<h3>تقسيم ' + split.join('/') + ' السنوي (حسب وسم كل نوع)</h3>' +
+    groupBarY('احتياجات', byGroup['احتياجات'] || 0) + groupBarY('رغبات', byGroup['رغبات'] || 0) + groupBarY('ادخار (مسجَّل كمصروف)', byGroup['ادخار'] || 0) +
+    '<p class="muted">النسب من إجمالي مصروفات السنة، والمستهدف ' + split.join('/') + '.</p>';
   html += '<h3>التفصيل السنوي حسب النوع</h3>' + (byCat.length ? byCat.map(c =>
     '<div class="bar-row"><div class="bar-label"><span>' + esc(c.category) + ' · ' + fmtNum(c.count || 0) + '</span><span>' + esc(fmtMoney(c.total, state.baseCurrency)) + ' · ' + fmtPct(totExp ? c.total / totExp : 0) + '</span></div><div class="bar"><div style="width:' + (maxCat ? Math.round(c.total / maxCat * 100) : 0) + '%"></div></div></div>').join('') : '<div class="empty">لا مصروفات هذه السنة.</div>');
   const bySrc = d.incomeBySource || [];
