@@ -443,6 +443,7 @@ const state = {
   anReport: null, anRange: null, anLoading: false, anError: '',
   year: cairoYear(), yearData: null,
   manageSearch: '', manageOpenGroup: 'structure',
+  calMonth: null, calCache: {}, // تقويم الإنفاق اليومي: شهر معروض + قيود محمّلة لكل شهر
 };
 const charts = {};
 function saveLastUsed() { try { if (state.lastCategory) localStorage.setItem('exp_last_category', state.lastCategory); } catch (e) {} }
@@ -867,6 +868,20 @@ function renderToday() {
       html += '<div class="mt-2 text-[11px] text-emerald-100/90">الفائض المتوقع نهاية الشهر بهذه الوتيرة: <strong class="text-emerald-200">' + money(projectedSurplus) + '</strong>' + (p.early ? ' — تقدير أولي.' : '') + '</div>';
     }
   }
+  if (s.income > 0) {
+    const goalRemain = Math.max(0, (state.savingsTargetMinor || 0) - (state.savingsSavedMinor || 0));
+    const daysLeft = dim - dayNum + 1;
+    const avail = s.income - s.expenses - goalRemain;
+    if (avail > 0) {
+      html += '<div class="mt-2 text-[11px] text-emerald-100/90">المتبقي اليومي الآمن: <strong class="text-amber-300">' +
+        money(Math.floor(avail / daysLeft)) + '</strong> / يوم حتى نهاية الشهر' +
+        (goalRemain > 0 ? ' (بعد حجز باقي هدف الادخار ' + money(goalRemain) + ')' : '') + '</div>';
+    } else {
+      html += '<div class="flex items-center gap-1.5 mt-2 text-[11px] font-bold text-amber-200 bg-amber-400/15 border border-amber-300/30 rounded-xl px-2.5 py-1.5">' +
+        '<svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v4m0 4h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>' +
+        '<span>لا متبقٍّ آمن — الإنفاق تجاوز الحد' + (goalRemain > 0 ? ' (مع حجز باقي هدف الادخار)' : '') + '</span></div>';
+    }
+  }
   if (s.savings < 0) html += '<div class="mt-2 text-[11px] font-bold text-red-200">الفائض سالب هذا الشهر — عجز ' + money(-s.savings) + '.</div>';
   html += '</section>';
 
@@ -909,6 +924,8 @@ function renderToday() {
         }).join('') +
       '</div>' +
     '</div></section>';
+
+  html += deadlineStripHTML(target, saved);
 
   // 50/30/20 bar with target ticks
   const g = state.homeGroup;
@@ -961,7 +978,7 @@ async function deleteEntryFlow(e) {
   } catch (err) { hapticError(); showAlertMsg(errMessage(err)); }
 }
 function invalidateAfterWrite() {
-  state.anReport = null; state.yearData = null; state.logEntries = null;
+  state.anReport = null; state.yearData = null; state.logEntries = null; state.calCache = {};
 }
 function findEntryById(id) {
   const pools = [state.homeEntries, state.logEntries, state.anReport && state.anReport.entries, state.searchHits];
@@ -1106,7 +1123,9 @@ function renderLogBudgets() {
     '</section>' +
     '<section class="bg-white rounded-2xl p-4 border border-slate-200/70 space-y-3">' +
     '<div class="flex items-center justify-between"><h2 class="text-sm font-bold text-slate-800">ميزانيات الشهر</h2>' +
-    (state.isOwner ? '<button type="button" id="add-budget-modal-btn" class="text-xs font-bold text-white bg-[#0F5132] px-3 py-1.5 rounded-xl">+ إضافة ميزانية</button>' : '') + '</div>';
+    (state.isOwner ? '<span class="flex items-center gap-1.5">' +
+      '<button type="button" id="copy-prev-budgets-btn" class="text-xs font-bold text-[#0F5132] bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-xl">نسخ ميزانيات الشهر الماضي</button>' +
+      '<button type="button" id="add-budget-modal-btn" class="text-xs font-bold text-white bg-[#0F5132] px-3 py-1.5 rounded-xl">+ إضافة ميزانية</button></span>' : '') + '</div>';
   if (!state.budgetProgress) {
     html += loadingHTML('جارٍ تحميل الميزانيات…');
   } else if (!budgetCats.length && !unbudgeted.length) {
@@ -1195,6 +1214,7 @@ async function loadAnalytics(offset) {
   } catch (e) { state.anError = errMessage(e); }
   state.anLoading = false;
   if (state.activeTab === 'analytics') render();
+  if (state.anPeriod !== 'year') ensureCalendar();
 }
 function reportMonthIfSingle(range) {
   if (!range || !range.from || !range.to) return null;
@@ -1318,6 +1338,8 @@ function renderReportBody() {
   }
   html += donutSection(byGroup, 'تقسيم ' + split.join(' / ') + ' (حسب وسم كل نوع)');
   html += rankedSection(r.byCategory || [], expenses, r.incomeBySource || [], income);
+  html += perPersonSection(r.entries || [], !!(r.page && r.page.hasMore));
+  html += calendarSection();
   const topItems = r.topItems || [];
   if (topItems.length) {
     html += '<section class="bg-white rounded-2xl p-4 border border-slate-200/70"><h2 class="text-sm font-bold text-slate-800 mb-2">أكثر 5 بنود إنفاقًا</h2>' +
@@ -1510,6 +1532,180 @@ function openMonthInLog(ym) {
   goTab('log');
 }
 
+
+/* ================= مزايا إضافية: الفرد / التقويم / موعد الهدف ================= */
+function goalDeadline() {
+  // الخادم أولًا (صف savingsGoalDeadline في Settings)، ثم نسخة الجهاز.
+  const a = state.settingsFull || {}, b = state.settings || {};
+  const v = String(a.savingsGoalDeadline || b.savingsGoalDeadline || '').slice(0, 10);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(v)) return v;
+  try {
+    const l = localStorage.getItem('savingsGoalDeadline') || '';
+    if (/^\d{4}-\d{2}-\d{2}$/.test(l)) return l;
+  } catch (e) { /* ignore */ }
+  return '';
+}
+function deadlineStripHTML(target, saved) {
+  const deadline = goalDeadline();
+  if (!deadline) return '';
+  const today = cairoTodayStr();
+  const daysLeft = Math.round((new Date(deadline + 'T12:00:00Z') - new Date(today + 'T12:00:00Z')) / 86400000);
+  let body;
+  if (daysLeft < 0) {
+    body = 'الموعد المستهدف (' + esc(fmtDate(deadline)) + ') مضى — حدّثه من شاشة الإدارة.';
+  } else if (!target) {
+    body = 'الموعد المستهدف: ' + esc(fmtDate(deadline)) + ' — حدّد هدفًا شهريًا أولًا لتفعيل توقع الوصول.';
+  } else {
+    const monthsLeft = Math.max(daysLeft / 30.44, 0);
+    const atTarget = Math.round(target * monthsLeft);
+    const dayNum = +today.slice(8, 10), dim = daysInMonth(state.currentMonth);
+    const paceMonthly = dayNum ? saved / dayNum * dim : 0;
+    const atPace = Math.round(paceMonthly * monthsLeft);
+    body = 'الموعد المستهدف: <strong>' + esc(fmtDate(deadline)) + '</strong> · يتبقى نحو ' +
+      iso(monthsLeft.toFixed(1)) + ' شهر. بهدفك الشهري (' + money(target) + ') تجمع نحو <strong>' + money(atTarget) +
+      '</strong>، وبوتيرة ادخارك الحالية نحو <strong>' + money(atPace) + '</strong>.';
+  }
+  return '<section class="bg-emerald-50/70 rounded-2xl px-3.5 py-2.5 border border-emerald-100 text-[11px] text-slate-600 leading-relaxed">' +
+    '<span class="font-bold text-[#0F5132]">هدف الادخار بموعد · </span>' + body + '</section>';
+}
+function perPersonSection(entries, hasMore) {
+  if (!entries || !entries.length) return '';
+  const map = {};
+  let totExp = 0;
+  entries.forEach(e => {
+    const name = (e.userName || '').trim() || (e.userId ? String(e.userId) : 'غير معروف');
+    const p = map[name] || (map[name] = { name, exp: 0, inc: 0, count: 0 });
+    p.count++;
+    if (e.type === 'income') p.inc += entryAmountMinor(e);
+    else { p.exp += entryAmountMinor(e); totExp += entryAmountMinor(e); }
+  });
+  const people = Object.values(map).sort((a, b) => b.exp - a.exp || b.inc - a.inc);
+  const maxExp = Math.max(0, ...people.map(p => p.exp));
+  const rows = people.map((p, i) => {
+    const share = totExp ? p.exp / totExp * 100 : 0;
+    const pal = CAT_PALETTE[i % CAT_PALETTE.length];
+    return '<div class="py-2 border-b border-slate-50 last:border-0">' +
+      '<div class="flex items-center gap-2.5">' +
+        '<span class="w-9 h-9 rounded-full flex items-center justify-center text-sm font-extrabold shrink-0" style="background:' + pal[1] + ';color:' + pal[0] + '">' + esc(p.name.charAt(0) || '؟') + '</span>' +
+        '<div class="flex-1 min-w-0"><div class="text-xs font-bold text-slate-800 truncate">' + esc(p.name) +
+          ' <span class="text-slate-400 font-normal">· ' + fmtNum(p.count) + ' قيد</span></div>' +
+          '<div class="text-[10px] text-slate-500">مصروفات <strong class="text-slate-700">' + money(p.exp) + '</strong> (' + pctVal(share) + ')' +
+          (p.inc ? ' · دخل <strong class="text-emerald-700">' + money(p.inc) + '</strong>' : '') + '</div></div>' +
+      '</div>' +
+      '<div class="h-1.5 bg-slate-100 rounded-full overflow-hidden mt-1.5 mr-11"><div style="width:' +
+        (maxExp ? Math.round(p.exp / maxExp * 100) : 0) + '%;background:' + pal[0] + '" class="h-full rounded-full"></div></div>' +
+    '</div>';
+  }).join('');
+  return '<section class="bg-white rounded-2xl p-4 border border-slate-200/70">' +
+    '<h2 class="text-sm font-bold text-slate-800 mb-1">حسب الفرد</h2>' + rows +
+    (hasMore ? '<p class="text-[10px] text-slate-400 mt-2">محسوب من القيود المحمّلة حتى الآن — اضغط «عرض المزيد» أسفل القيود لاكتمال الحساب.</p>' : '') +
+    '</section>';
+}
+function calendarMonth() {
+  return state.calMonth || (state.anRange && state.anRange.to ? state.anRange.to.slice(0, 7) : state.currentMonth);
+}
+async function ensureCalendar() {
+  const ym = calendarMonth();
+  if (state.calCache[ym]) return;
+  try {
+    const d = await api('getMonth', { month: ym });
+    state.calCache[ym] = d.entries || d.items || [];
+  } catch (e) { state.calCache[ym] = []; }
+  if (state.activeTab === 'analytics') render();
+}
+function compactAmount(minor) {
+  const major = minor / Math.pow(10, expOf(state.baseCurrency));
+  if (major >= 10000) return iso(Math.round(major / 1000) + 'k');
+  if (major >= 1000) return iso((major / 1000).toFixed(1) + 'k');
+  return iso(String(Math.round(major)));
+}
+function calendarSection() {
+  const ym = calendarMonth();
+  const entries = state.calCache[ym];
+  const head = '<div class="flex items-center justify-between mb-2">' +
+    '<h2 class="text-sm font-bold text-slate-800">تقويم الإنفاق اليومي</h2>' +
+    '<div class="flex items-center gap-1.5">' +
+      '<button type="button" data-cal-nav="-1" class="w-7 h-7 rounded-lg bg-slate-50 border border-slate-200 text-slate-600 font-bold">‹</button>' +
+      '<span class="text-xs font-extrabold text-slate-700 min-w-[92px] text-center">' + esc(monthName(ym)) + '</span>' +
+      '<button type="button" data-cal-nav="1" class="w-7 h-7 rounded-lg bg-slate-50 border border-slate-200 text-slate-600 font-bold">›</button>' +
+    '</div></div>';
+  if (!entries) {
+    return '<section class="bg-white rounded-2xl p-4 border border-slate-200/70">' + head + loadingHTML('جارٍ تحميل قيود الشهر…') + '</section>';
+  }
+  if (!entries.length) {
+    return '<section class="bg-white rounded-2xl p-4 border border-slate-200/70">' + head + emptyHTML('لا قيود في هذا الشهر.') + '</section>';
+  }
+  const byDay = {};
+  entries.forEach(e => {
+    const d = (e.date || '').slice(0, 10);
+    if (d.slice(0, 7) !== ym) return;
+    const t = byDay[d] || (byDay[d] = { exp: 0, inc: 0, count: 0 });
+    t.count++;
+    if (e.type === 'income') t.inc += entryAmountMinor(e); else t.exp += entryAmountMinor(e);
+  });
+  const maxExp = Math.max(0, ...Object.values(byDay).map(t => t.exp));
+  const dim = daysInMonth(ym);
+  const firstDow = new Date(ym + '-01T12:00:00Z').getUTCDay(); // 0=الأحد
+  const offset = (firstDow + 1) % 7; // الأسبوع يبدأ السبت كما في بقية التطبيق
+  const today = cairoTodayStr();
+  const weekdays = ['السبت','الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة'];
+  let cells = weekdays.map(w => '<div class="text-center text-[10px] font-bold text-slate-400 py-1">' + w + '</div>').join('');
+  for (let i = 0; i < offset; i++) cells += '<div></div>';
+  for (let d = 1; d <= dim; d++) {
+    const isoDate = ym + '-' + String(d).padStart(2, '0');
+    const t = byDay[isoDate];
+    const ratio = (t && maxExp) ? t.exp / maxExp : 0;
+    const alpha = t && t.exp ? (0.10 + 0.75 * ratio) : 0;
+    const bg = alpha ? 'background:rgba(15,81,50,' + alpha.toFixed(2) + ')' : 'background:#F8FAFC';
+    const fg = alpha > 0.55 ? 'text-white' : 'text-slate-700';
+    cells += '<button type="button" data-cal-day="' + isoDate + '" class="relative rounded-xl py-1.5 px-0.5 text-center border ' +
+      (isoDate === today ? 'border-amber-500 ring-1 ring-amber-500' : 'border-slate-100') + '" style="' + bg + '">' +
+      '<div class="text-[11px] font-extrabold ' + fg + '">' + d + '</div>' +
+      '<div class="text-[9px] font-bold ' + (alpha > 0.55 ? 'text-emerald-50' : 'text-[#0F5132]') + ' leading-tight">' +
+        (t && t.exp ? compactAmount(t.exp) : '·') + '</div>' +
+      (t && t.inc ? '<span class="absolute top-1 left-1 w-1.5 h-1.5 rounded-full bg-amber-500"></span>' : '') +
+      '</button>';
+  }
+  return '<section class="bg-white rounded-2xl p-4 border border-slate-200/70">' + head +
+    '<div class="grid grid-cols-7 gap-1">' + cells + '</div>' +
+    '<div class="flex items-center justify-between text-[10px] text-slate-400 mt-2.5">' +
+      '<span class="flex items-center gap-1">أقل <i class="inline-block w-8 h-2 rounded-full" style="background:linear-gradient(to left,rgba(15,81,50,0.85),rgba(15,81,50,0.10))"></i> أكثر</span>' +
+      '<span class="flex items-center gap-1"><i class="inline-block w-1.5 h-1.5 rounded-full bg-amber-500"></i> يوم فيه دخل · اضغط اليوم لعرض قيوده</span>' +
+    '</div></section>';
+}
+async function copyPrevMonthBudgets(btn) {
+  const prev = prevMonthStr(state.currentMonth);
+  const old = btn.textContent;
+  btn.disabled = true; btn.textContent = 'جارٍ النسخ…';
+  try {
+    const d = await api('getBudgets', { month: prev });
+    const prevBudgets = d.budgets || [];
+    if (!prevBudgets.length) { toast('لا ميزانيات في الشهر الماضي (' + monthName(prev) + ').'); return; }
+    let cur = state.budgets || [];
+    try { const c = await api('getBudgets', { month: state.currentMonth }); cur = c.budgets || []; state.budgets = cur; } catch (e) { /* استخدم المحمّل */ }
+    const existing = new Set(cur.map(b => b.category));
+    const toCopy = prevBudgets.filter(b => !existing.has(b.category));
+    const skipped = prevBudgets.length - toCopy.length;
+    if (!toCopy.length) { toast('كل ميزانيات الشهر الماضي موجودة أصلًا هذا الشهر.'); return; }
+    const total = toCopy.reduce((a, b) => a + (b.amountMinor || 0), 0);
+    const ok = await showConfirmMsg('نسخ ' + toCopy.length + ' ميزانية من ' + monthName(prev) + ' إلى ' + monthName(state.currentMonth) +
+      ' بمجموع ' + fmtMoney(total, state.baseCurrency) + '؟' +
+      (skipped ? '\nستُتخطى ' + skipped + ' موجودة أصلًا هذا الشهر (لن تُستبدل).' : ''));
+    if (!ok) return;
+    let done = 0;
+    for (const b of toCopy) {
+      await api('setBudget', { category: b.category, month: state.currentMonth,
+        amount: minorToText(b.amountMinor, state.baseCurrency),
+        thresholds: (b.thresholds || [80, 100]).join('، ') });
+      done++;
+    }
+    hapticSuccess();
+    toast('نُسخت ' + done + ' ميزانية' + (skipped ? ' وتُخطيت ' + skipped + ' موجودة' : '') + '.');
+    await loadLogBudgets();
+  } catch (e) { hapticError(); showAlertMsg(errMessage(e)); }
+  finally { btn.disabled = false; btn.textContent = old; }
+}
+
 /* ================= الإدارة ================= */
 async function loadSettingsFull() {
   try { state.settingsFull = await api('getSettings', {}); }
@@ -1644,6 +1840,12 @@ function renderManage() {
         '<div><label class="block text-[11px] text-slate-500 mb-1">المنطقة الزمنية</label>' +
         '<input type="text" value="' + esc(TZ) + '" disabled class="w-full bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 font-mono text-[11px] text-slate-500"></div>' +
       '</div>' + saveBtn('st-savings-target-save', 'حفظ الهدف') +
+      '<div><label class="block text-[11px] text-slate-500 mb-1" for="st-goal-deadline">الموعد المستهدف لهدف الادخار</label>' +
+      '<input type="date" id="st-goal-deadline" value="' + esc(goalDeadline()) + '"' + dis + ' class="w-full bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 font-bold outline-none focus:border-[#0F5132]">' +
+      '<p class="text-[10px] text-slate-400 mt-1">يُعرض في الرئيسية ما ستجمعه بهدفك الشهري وبوتيرة ادخارك الحالية بحلول هذا الموعد.</p></div>' +
+      (state.isOwner ? '<div class="grid grid-cols-2 gap-2">' +
+        '<button type="button" id="st-goal-deadline-save" class="py-2.5 rounded-xl bg-amber-600 text-white font-bold text-xs">حفظ الموعد</button>' +
+        '<button type="button" id="st-goal-deadline-clear" class="py-2.5 rounded-xl bg-white border border-slate-200 text-slate-600 font-bold text-xs">مسح الموعد</button></div>' : '') +
       '<div><label class="block text-[11px] text-slate-500 mb-1" for="st-split">تقسيمة المصروفات — احتياجات، رغبات، ادخار (%)</label>' +
       '<input type="text" id="st-split" inputmode="decimal" dir="ltr" placeholder="مثال: 50، 30، 20" value="' + esc(splitVal) + '"' + dis + ' class="w-full bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 font-bold outline-none focus:border-[#0F5132]">' +
       '<p class="text-[10px] text-slate-400 mt-1">النسب المستهدفة لمجموعات المصروفات؛ مجموعها 100 بالضبط، مثلًا: 45، 25، 30.</p></div>' +
@@ -1929,6 +2131,30 @@ function bindSettingsEvents() {
       toast(v === '' || v === '0' ? 'تم تعطيل هدف الادخار الشهري.' : 'تم حفظ هدف الادخار الشهري.');
       await refreshHome(); render();
     } catch (e) { showAlertMsg(errMessage(e)); }
+  });
+  on('st-goal-deadline-save', async () => {
+    const v = document.getElementById('st-goal-deadline').value;
+    if (!v) { showAlertMsg('اختر تاريخًا أولًا.'); return; }
+    try {
+      const r = await api('updateSettings', { savingsGoalDeadline: v });
+      state.settingsFull = Object.assign({}, state.settingsFull, r, { savingsGoalDeadline: v });
+      try { localStorage.removeItem('savingsGoalDeadline'); } catch (e) {}
+      toast('تم حفظ الموعد المستهدف.'); render();
+    } catch (e) {
+      try {
+        localStorage.setItem('savingsGoalDeadline', v);
+        toast('حُفظ الموعد على هذا الجهاز فقط (الخادم لم يقبله).'); render();
+      } catch (e2) { showAlertMsg(errMessage(e)); }
+    }
+  });
+  on('st-goal-deadline-clear', async () => {
+    try {
+      const r = await api('updateSettings', { savingsGoalDeadline: '' });
+      state.settingsFull = Object.assign({}, state.settingsFull, r, { savingsGoalDeadline: '' });
+      toast('تم مسح الموعد المستهدف.');
+    } catch (e) { toast('مُسح الموعد من هذا الجهاز.'); }
+    try { localStorage.removeItem('savingsGoalDeadline'); } catch (e) {}
+    render();
   });
   on('st-split-save', async () => {
     const v = document.getElementById('st-split').value.trim();
@@ -2245,6 +2471,26 @@ function bindDynamicEvents() {
     });
   });
   on('add-budget-modal-btn', () => openBudgetModal(null));
+  const copyBtn = document.getElementById('copy-prev-budgets-btn');
+  if (copyBtn) copyBtn.addEventListener('click', () => copyPrevMonthBudgets(copyBtn));
+  document.querySelectorAll('[data-cal-nav]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.calMonth = addMonthsStr(calendarMonth(), +btn.dataset.calNav);
+      render();
+      ensureCalendar();
+    });
+  });
+  document.querySelectorAll('[data-cal-day]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const date = btn.dataset.calDay;
+      state.logMonth = date.slice(0, 7);
+      state.logSubTab = 'entries';
+      state.logSearch = date;
+      state.logEntries = null;
+      goTab('log');
+      loadLog();
+    });
+  });
   document.querySelectorAll('[data-budget-edit]').forEach(btn => {
     btn.addEventListener('click', () => openBudgetModal(btn.dataset.budgetEdit));
   });
@@ -2265,7 +2511,7 @@ function bindDynamicEvents() {
   document.querySelectorAll('.period-btn').forEach(btn => {
     btn.addEventListener('click', () => {
       state.anPeriod = btn.dataset.period;
-      state.anReport = null; state.yearData = null; state.anError = '';
+      state.anReport = null; state.yearData = null; state.anError = ''; state.calMonth = null;
       render();
       if (state.anPeriod !== 'custom') loadAnalytics();
     });
