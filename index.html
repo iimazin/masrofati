@@ -2351,8 +2351,10 @@ function validateAddForm() {
   btn.textContent = state.editing ? 'حفظ التعديل' : 'حفظ القيد';
   setMainButton({ visible: true, text: state.editing ? 'حفظ التعديل' : (addForm.type === 'income' ? 'حفظ الدخل' : 'حفظ المصروف'), enabled: ok, onClick: saveEntry });
 }
+let saveEntryBusy = false;
 async function saveEntry() {
-  if (!addFormValid()) return;
+  if (saveEntryBusy || !addFormValid()) return;
+  saveEntryBusy = true;
   const cur = document.getElementById('add-currency').value;
   const parsed = parseAmount(document.getElementById('add-amount').value, cur);
   const date = document.getElementById('add-date').value;
@@ -2381,7 +2383,7 @@ async function saveEntry() {
   } catch (e) {
     hapticError(); showAlertMsg(errMessage(e));
     validateAddForm(); // same clientId reused if the user retries this attempt
-  }
+  } finally { saveEntryBusy = false; }
 }
 
 /* ================= النافذة العامة ================= */
@@ -2634,6 +2636,8 @@ function bindGlobalEvents() {
     document.getElementById(id).addEventListener('change', validateAddForm);
   });
   document.getElementById('save-entry-btn').addEventListener('click', saveEntry);
+  // داخل تليجرام يكفي زر الحفظ الرئيسي أسفل الشاشة؛ إخفاء زر الورقة حتى لا يتكرر الحفظ بصريًا
+  if (tg && tg.MainButton) document.getElementById('save-entry-btn').classList.add('hidden');
   document.getElementById('add-item-btn').addEventListener('click', () => {
     if (!addForm.category) { showAlertMsg('اختر النوع أولًا.'); return; }
     document.getElementById('add-new-item').classList.remove('hidden');
