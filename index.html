@@ -143,8 +143,6 @@
         <button type="button" id="add-item-btn" class="mt-2 text-[11px] font-bold text-[#0F5132] bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-xl">+ بند جديد</button>
       </div>
       <div id="add-statement-wrap" class="mb-3 hidden">
-        <label class="block text-xs font-semibold text-slate-500 mb-1" for="add-statement">البيان</label>
-        <input type="text" id="add-statement" maxlength="50" placeholder="مثال: راتب شهر ديسمبر" class="w-full text-sm bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 outline-none focus:border-[#0F5132]">
         <div id="add-new-source" class="hidden mt-2 bg-slate-50 border border-slate-200 rounded-2xl p-3">
           <label class="block text-xs font-semibold text-slate-500 mb-1" for="add-new-source-name">اسم المصدر الجديد</label>
           <input type="text" id="add-new-source-name" maxlength="50" placeholder="مثال: عمل حر" class="w-full text-sm bg-white border border-slate-200 rounded-xl px-3 py-2 outline-none focus:border-[#0F5132]">
@@ -776,7 +774,7 @@ async function loadHomeGroup() {
   } catch (e) { /* الشريط يُخفى إن تعذّر */ }
 }
 function entryTitle(e) {
-  if (e.type === 'income' || e.source) return (e.source || 'دخل') + (e.statement ? ' — ' + e.statement : '');
+  if (e.type === 'income' || e.source) return (e.source || 'دخل') + (e.statement && e.statement !== e.source ? ' — ' + e.statement : '');
   return (e.category || 'مصروف') + (e.item && e.item !== e.category ? ' · ' + e.item : '');
 }
 function entryAmountMinor(e) { return e.baseAmountMinor != null ? e.baseAmountMinor : e.amountMinor; }
@@ -2023,7 +2021,6 @@ function openAddSheet(prefill) {
   document.getElementById('add-amount').value = prefill.amountText ||
     (prefill.amountMinor != null ? minorToText(prefill.amountMinor, prefill.currency || state.baseCurrency) : '');
   document.getElementById('add-currency').value = prefill.currency || state.baseCurrency;
-  document.getElementById('add-statement').value = prefill.statement || '';
   document.getElementById('add-date').value = prefill.date || cairoTodayStr();
   document.getElementById('add-date').max = cairoTodayStr();
   document.getElementById('add-note').value = prefill.notes || '';
@@ -2044,10 +2041,11 @@ function openEdit(e) {
   const isInc = e.type === 'income';
   openAddSheet({
     editing: e, type: isInc ? 'income' : 'expense',
-    date: (e.date || '').slice(0, 10), notes: e.notes || '',
+    date: (e.date || '').slice(0, 10),
+    notes: e.notes || (isInc && e.statement && e.statement !== e.source ? e.statement : ''),
     currency: e.currency || state.baseCurrency, amountMinor: e.amountMinor,
     amountText: e.amountText || (e.amountMinor != null ? minorToText(e.amountMinor, e.currency || state.baseCurrency) : ''),
-    category: e.category, item: e.item, source: e.source, statement: e.statement
+    category: e.category, item: e.item, source: e.source
   });
 }
 function renderAddSheetFields() {
@@ -2060,6 +2058,7 @@ function renderAddSheetFields() {
     btn.disabled = !!state.editing; // نوع القيد لا يتغير عند التعديل
   });
   document.getElementById('add-cat-label').textContent = isExp ? 'النوع' : 'المصدر';
+  document.getElementById('add-note').placeholder = isExp ? 'مثال: مشتريات الأسبوع...' : 'مثال: راتب شهر ديسمبر...';
   document.getElementById('add-item-wrap').classList.toggle('hidden', !isExp);
   document.getElementById('add-statement-wrap').classList.toggle('hidden', isExp);
   const catWrap = document.getElementById('add-cat-chips');
@@ -2110,7 +2109,7 @@ function addFormValid() {
   const date = document.getElementById('add-date').value;
   if (!parsed.ok || !date || date > cairoTodayStr()) return false;
   if (addForm.type === 'expense') return !!addForm.category && !!addForm.item;
-  return !!addForm.source && !!document.getElementById('add-statement').value.trim();
+  return !!addForm.source;
 }
 function validateAddForm() {
   const cur = document.getElementById('add-currency').value;
@@ -2135,7 +2134,7 @@ async function saveEntry() {
   const isExp = addForm.type === 'expense';
   const payload = isExp
     ? { date, category: addForm.category, item: addForm.item, amount: parsed.text, currency: cur, notes }
-    : { date, source: addForm.source, statement: document.getElementById('add-statement').value.trim(), amount: parsed.text, currency: cur, notes };
+    : { date, source: addForm.source, statement: notes || addForm.source, amount: parsed.text, currency: cur, notes: '' };
   const btn = document.getElementById('save-entry-btn');
   btn.disabled = true; btn.textContent = 'جارٍ الحفظ…';
   setMainButton({ visible: true, text: 'جارٍ الحفظ…', enabled: false, progress: true, onClick: saveEntry });
@@ -2384,7 +2383,7 @@ function bindGlobalEvents() {
       renderAddSheetFields();
     });
   });
-  ['add-amount','add-currency','add-date','add-statement'].forEach(id => {
+  ['add-amount','add-currency','add-date'].forEach(id => {
     document.getElementById(id).addEventListener('input', validateAddForm);
     document.getElementById(id).addEventListener('change', validateAddForm);
   });
