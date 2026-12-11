@@ -477,6 +477,7 @@ function setMainButton(opts) {
   if (mainBtnHandler) { try { mb.offClick(mainBtnHandler); } catch (e) {} mainBtnHandler = null; }
   if (!opts || !opts.visible) { try { mb.hide(); } catch (e) {} return; }
   try {
+    if (mb.setParams) mb.setParams({ color: '#0F5132', text_color: '#FFFFFF' });
     mb.setText(opts.text || 'حفظ');
     if (opts.progress) mb.showProgress(false); else mb.hideProgress();
     if (opts.enabled === false) mb.disable(); else mb.enable();
@@ -489,6 +490,7 @@ function setSecondaryButton(opts) {
   const sb = tg.SecondaryButton;
   try {
     if (!opts || !opts.visible) { sb.hide(); return true; }
+    if (sb.setParams) sb.setParams({ color: '#E7F0E9', text_color: '#0F5132' });
     sb.setText(opts.text || 'إلغاء');
     if (opts.onClick) sb.onClick(opts.onClick);
     sb.show(); return true;
