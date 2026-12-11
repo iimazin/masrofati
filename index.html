@@ -437,7 +437,7 @@ const state = {
   editingBudget: null, editingRule: null,
   // model-6 navigation / screens
   activeTab: 'today', // today | log | analytics | manage
-  logSubTab: 'entries', logMonth: cairoMonthStr(), logType: 'الكل', logCat: 'الكل', logSearch: '',
+  logSubTab: 'entries', logMonth: (function(){ try { const v = localStorage.getItem('masrofatiLogMonth'); return (v === 'الكل' || /^\d{4}-\d{2}$/.test(v || '')) ? v : cairoMonthStr(); } catch (e) { return cairoMonthStr(); } })(), logType: 'الكل', logCat: 'الكل', logSearch: '',
   logEntries: null, logLoading: false, logError: '', logHasMore: false,
   anPeriod: 'month', // week | month | 3m | year | custom
   anReport: null, anRange: null, anLoading: false, anError: '',
@@ -997,6 +997,47 @@ function availableMonths() {
   set.add(state.currentMonth);
   return Array.from(set).sort().reverse();
 }
+function setLogMonth(m) {
+  state.logMonth = m;
+  try { localStorage.setItem('masrofatiLogMonth', m); } catch (e) {}
+  state.logEntries = null;
+  render();
+  loadLog();
+}
+function openMonthPicker(year) {
+  const months = availableMonths();
+  const avail = new Set(months);
+  const years = months.map(m => +m.slice(0, 4));
+  const minYear = Math.min.apply(null, years.concat([cairoYear()]));
+  const maxYear = cairoYear();
+  const y = Math.min(maxYear, Math.max(minYear, year || (state.logMonth === 'الكل' ? cairoYear() : +state.logMonth.slice(0, 4))));
+  const grid = MONTHS_AR.map((name, i) => {
+    const ym = y + '-' + String(i + 1).padStart(2, '0');
+    const has = avail.has(ym);
+    const sel = state.logMonth === ym;
+    return '<button type="button" data-pick-month="' + ym + '"' + (has ? '' : ' disabled') +
+      ' class="py-2.5 rounded-xl text-xs font-bold transition-colors ' +
+      (sel ? 'bg-[#0F5132] text-white' : has ? 'bg-white text-slate-700 border border-slate-200 hover:border-[#0F5132]' : 'bg-slate-50 text-slate-300 border border-slate-100') +
+      '">' + esc(name) + '</button>';
+  }).join('');
+  openGenericModal('اختيار الشهر',
+    '<div class="space-y-3">' +
+    '<div class="flex items-center justify-between">' +
+      '<button type="button" data-pick-year="-1"' + (y <= minYear ? ' disabled' : '') + ' class="w-8 h-8 rounded-lg bg-slate-50 border border-slate-200 text-slate-600 font-bold disabled:opacity-35">‹</button>' +
+      '<span class="text-sm font-extrabold text-slate-800">' + y + '</span>' +
+      '<button type="button" data-pick-year="1"' + (y >= maxYear ? ' disabled' : '') + ' class="w-8 h-8 rounded-lg bg-slate-50 border border-slate-200 text-slate-600 font-bold disabled:opacity-35">›</button>' +
+    '</div>' +
+    '<div class="grid grid-cols-3 gap-2">' + grid + '</div>' +
+    '<button type="button" data-pick-month="الكل" class="w-full py-2.5 rounded-xl text-xs font-bold ' +
+      (state.logMonth === 'الكل' ? 'bg-[#0F5132] text-white' : 'bg-emerald-50 text-[#0F5132] border border-emerald-200') + '">كل الشهور</button>' +
+    '</div>');
+  document.querySelectorAll('[data-pick-year]').forEach(btn => {
+    btn.addEventListener('click', () => openMonthPicker(y + (+btn.dataset.pickYear)));
+  });
+  document.querySelectorAll('[data-pick-month]').forEach(btn => {
+    btn.addEventListener('click', () => { closeGenericModal(); setLogMonth(btn.dataset.pickMonth); });
+  });
+}
 async function loadLog() {
   state.logLoading = true; state.logError = '';
   if (state.activeTab === 'log') render();
@@ -1034,6 +1075,20 @@ function filteredLogEntries() {
     return true;
   });
 }
+function monthPickerRow(months) {
+  const base = state.logMonth === 'الكل' ? state.currentMonth : state.logMonth;
+  const minM = months[months.length - 1], maxM = months[0];
+  const arrow = 'w-8 h-8 shrink-0 rounded-lg bg-white border border-slate-200 text-slate-600 font-bold disabled:opacity-35';
+  return '<div class="flex items-center gap-1.5">' +
+    '<button type="button" data-month-nav="-1"' + (base <= minM ? ' disabled' : '') + ' aria-label="الشهر السابق" class="' + arrow + '">‹</button>' +
+    '<button type="button" id="log-month-btn" class="flex-1 py-2 rounded-xl text-xs font-extrabold transition-colors ' +
+      (state.logMonth === 'الكل' ? 'bg-white text-slate-600 border border-slate-200' : 'bg-[#0F5132] text-white') + '">' +
+      esc(state.logMonth === 'الكل' ? 'كل الشهور' : monthName(state.logMonth)) + ' ▾</button>' +
+    '<button type="button" data-month-nav="1"' + (base >= maxM ? ' disabled' : '') + ' aria-label="الشهر التالي" class="' + arrow + '">›</button>' +
+    '<button type="button" data-month-all="1" class="shrink-0 px-3 py-2 rounded-xl text-[11px] font-bold transition-colors ' +
+      (state.logMonth === 'الكل' ? 'bg-[#0F5132] text-white' : 'bg-white text-slate-600 border border-slate-200') + '">كل الشهور</button>' +
+  '</div>';
+}
 function renderLog() {
   const months = availableMonths();
   const filtered = filteredLogEntries();
@@ -1054,10 +1109,7 @@ function renderLog() {
     html += '<div class="relative">' +
       '<input type="text" id="log-search-input" value="' + esc(state.logSearch) + '" placeholder="ابحث عن قيد، نوع، بند، أو مصدر..." class="w-full bg-white border border-slate-200 rounded-xl pr-9 pl-3 py-2.5 text-xs outline-none focus:border-[#0F5132]">' +
       '<svg class="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg></div>' +
-      '<div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">' +
-        '<button type="button" data-month-filter="الكل" class="shrink-0 px-3 py-1 rounded-full text-[11px] font-bold transition-colors ' + (state.logMonth === 'الكل' ? 'bg-[#0F5132] text-white' : 'bg-white text-slate-600 border border-slate-200') + '">الكل</button>' +
-        months.map(m => '<button type="button" data-month-filter="' + m + '" class="shrink-0 px-3 py-1 rounded-full text-[11px] font-bold transition-colors ' + (state.logMonth === m ? 'bg-[#0F5132] text-white' : 'bg-white text-slate-600 border border-slate-200') + '">' + esc(monthName(m)) + '</button>').join('') +
-      '</div>' +
+      monthPickerRow(months) +
       '<div class="flex items-center justify-between gap-2"><div class="flex items-center gap-1.5">' +
         ['الكل','مصروف','دخل'].map(t => '<button type="button" data-type-filter="' + t + '" class="px-3 py-1 rounded-lg text-[11px] font-bold ' + (state.logType === t ? 'bg-amber-600 text-white' : 'bg-white text-slate-600 border border-slate-200') + '">' + t + '</button>').join('') +
       '</div>' +
@@ -2451,13 +2503,15 @@ function bindDynamicEvents() {
       if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); }
     });
   }
-  document.querySelectorAll('[data-month-filter]').forEach(btn => {
+  document.querySelectorAll('[data-month-nav]').forEach(btn => {
     btn.addEventListener('click', () => {
-      state.logMonth = btn.dataset.monthFilter;
-      state.logEntries = null;
-      render();
-      loadLog();
+      const base = state.logMonth === 'الكل' ? state.currentMonth : state.logMonth;
+      setLogMonth(addMonthsStr(base, +btn.dataset.monthNav));
     });
+  });
+  on('log-month-btn', () => openMonthPicker());
+  document.querySelectorAll('[data-month-all]').forEach(btn => {
+    btn.addEventListener('click', () => setLogMonth('الكل'));
   });
   document.querySelectorAll('[data-type-filter]').forEach(btn => {
     btn.addEventListener('click', () => { state.logType = btn.dataset.typeFilter; render(); });
