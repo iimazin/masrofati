@@ -154,6 +154,18 @@
         <button type="button" id="add-source-btn" class="mt-2 text-[11px] font-bold text-[#0F5132] bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-xl">+ مصدر جديد</button>
       </div>
       <div class="mb-3">
+        <label class="block text-xs font-semibold text-slate-500 mb-1.5">يُسجَّل باسم</label>
+        <div id="add-person-chips" class="flex flex-wrap gap-1.5"></div>
+      </div>
+      <div class="mb-3" id="add-wallet-wrap">
+        <label class="block text-xs font-semibold text-slate-500 mb-1.5">المحفظة</label>
+        <div id="add-wallet-chips" class="flex flex-wrap gap-1.5"></div>
+      </div>
+      <div class="mb-3 hidden" id="add-external-wrap">
+        <button type="button" id="add-external-btn" class="w-full py-2.5 rounded-xl border text-xs font-bold transition-all bg-slate-50 border-slate-200 text-slate-600">دفعه شخص خارج الأسرة (على حساب الغير)</button>
+        <p class="text-[10px] text-slate-400 mt-1">لا يُحسب في الفائض ولا المصروفات ولا الميزانيات، ويظهر مستقلًا في التحليل.</p>
+      </div>
+      <div class="mb-3">
         <label class="block text-xs font-semibold text-slate-500 mb-1" for="add-date">التاريخ</label>
         <input type="date" id="add-date" class="w-full text-sm bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 outline-none focus:border-[#0F5132]">
       </div>
@@ -381,6 +393,10 @@ function userIdFromInitData() {
     return (JSON.parse(u).id || '').toString();
   } catch (e) { return ''; }
 }
+/* الافتراضيات وآخر اختيار: لكل مستخدم على حدة، بمفتاح مربوط بمعرّفه */
+function userKey(name) { return name + ':' + (state.userId || userIdFromInitData() || 'anon'); }
+function userPrefGet(name) { try { return localStorage.getItem(userKey(name)) || ''; } catch (e) { return ''; } }
+function userPrefSet(name, value) { try { if (value) localStorage.setItem(userKey(name), value); else localStorage.removeItem(userKey(name)); } catch (e) {} }
 function callApi(action, payload) {
   payload = payload || {};
   return new Promise((resolve, reject) => {
@@ -424,6 +440,8 @@ const state = {
   categories: [], // {name, group}
   items: [],      // {name, category}
   sources: [],    // names
+  people: [],     // {id, name, active}
+  wallets: [],    // {id, name, active, openingMinor, balanceMinor}
   months: [], rates: {}, // currency -> {rate, date}
   fxSnapshotDate: null, fxStale: false, restatedAt: null,
   isOwner: false, userId: '',
@@ -602,6 +620,8 @@ function applyBootstrap(d) {
     const v = rawRates[k];
     state.rates[k] = (v && typeof v === 'object') ? { rate: v.rate || v.fxRate, date: v.date || v.fxDate } : { rate: v, date: state.fxSnapshotDate };
   });
+  state.people = (d.people || []).map(x => typeof x === 'string' ? { id: x, name: x, active: true } : { id: String(x.id || x.name), name: x.name, active: x.active !== false && x.active !== 'FALSE' });
+  state.wallets = (d.wallets || []).map(x => ({ id: String(x.id || x.name), name: x.name, active: x.active !== false && x.active !== 'FALSE', openingMinor: x.openingMinor || 0, balanceMinor: x.balanceMinor != null ? x.balanceMinor : (x.openingMinor || 0) }));
   state.lastItems = d.lastItems || d.recentItems || d.last5 || [];
   const sum = d.currentMonthSummary || d.summary || d.monthSummary || null;
   if (sum) state.homeSummary = normalizeSummary(sum);
@@ -785,7 +805,7 @@ function renderTimelineEntry(e, withActions) {
   const isInc = e.type === 'income';
   const meta = catMeta(e.category || '');
   const cur = e.baseCurrency || state.baseCurrency;
-  const sub = [fmtDate(e.date), e.notes || '', e.userName || '',
+  const sub = [fmtDate(e.date), e.notes || '', e.userName || '', e.externalPayer ? 'على حساب الغير' : (e.walletName || ''),
     (e.currency && e.currency !== cur) ? fmtMoney(e.amountMinor, e.currency) : ''].filter(Boolean).join(' · ');
   return '<div class="relative flex items-center justify-between gap-2 bg-slate-50/70 hover:bg-slate-50 rounded-xl p-2.5 border border-slate-100">' +
     '<span class="absolute -right-[19px] top-1/2 -translate-y-1/2 w-2.5 h-2.5 rounded-full ' + (isInc ? 'bg-emerald-500' : 'bg-amber-500') + ' ring-2 ring-white"></span>' +
@@ -886,6 +906,18 @@ function renderToday() {
   }
   if (s.savings < 0) html += '<div class="mt-2 text-[11px] font-bold text-red-200">الفائض سالب هذا الشهر — عجز ' + money(-s.savings) + '.</div>';
   html += '</section>';
+  if (state.wallets.some(x => x.active)) {
+    const totalBal = state.wallets.filter(x => x.active).reduce((a, x) => a + (x.balanceMinor || 0), 0);
+    html += '<section class="bg-white rounded-3xl p-4 border border-slate-200/70">' +
+      '<div class="flex items-center justify-between mb-2.5"><h2 class="text-sm font-bold text-slate-800">المحافظ</h2>' +
+      '<span class="text-[11px] text-slate-500">المجموع <strong class="text-[#0F5132]">' + money(totalBal) + '</strong></span></div>' +
+      '<div class="grid grid-cols-2 gap-2">' +
+      state.wallets.filter(x => x.active).map(x =>
+        '<div class="p-2.5 rounded-xl bg-slate-50 border border-slate-100">' +
+        '<div class="text-[11px] font-bold text-slate-600 mb-0.5">' + esc(x.name) + '</div>' +
+        '<div class="text-sm font-extrabold ' + ((x.balanceMinor || 0) < 0 ? 'text-red-600' : 'text-[#0F5132]') + '">' + money(x.balanceMinor || 0) + '</div></div>').join('') +
+      '</div></section>';
+  }
 
   // Savings goal ring + recording streak
   const target = state.savingsTargetMinor || 0;
@@ -1626,8 +1658,10 @@ function perPersonSection(entries, hasMore) {
   if (!entries || !entries.length) return '';
   const map = {};
   let totExp = 0;
+  const extMap = {}; let extTot = 0;
   entries.forEach(e => {
     const name = (e.userName || '').trim() || (e.userId ? String(e.userId) : 'غير معروف');
+    if (e.externalPayer) { extMap[name] = (extMap[name] || 0) + entryAmountMinor(e); extTot += entryAmountMinor(e); return; }
     const p = map[name] || (map[name] = { name, exp: 0, inc: 0, count: 0 });
     p.count++;
     if (e.type === 'income') p.inc += entryAmountMinor(e);
@@ -1650,8 +1684,10 @@ function perPersonSection(entries, hasMore) {
         (maxExp ? Math.round(p.exp / maxExp * 100) : 0) + '%;background:' + pal[0] + '" class="h-full rounded-full"></div></div>' +
     '</div>';
   }).join('');
+  const extLine = extTot ? '<div class="mt-2 bg-amber-50 border border-amber-100 rounded-xl px-3 py-2 text-[11px] text-slate-600">تحمّله غيرنا: <strong class="text-amber-700">' + money(extTot) + '</strong> (' +
+    Object.keys(extMap).map(n => esc(n) + ' ' + money(extMap[n])).join(' · ') + ') — لا يدخل في أرقام الأسرة.</div>' : '';
   return '<section class="bg-white rounded-2xl p-4 border border-slate-200/70">' +
-    '<h2 class="text-sm font-bold text-slate-800 mb-1">حسب الفرد</h2>' + rows +
+    '<h2 class="text-sm font-bold text-slate-800 mb-1">حسب الفرد</h2>' + rows + extLine +
     (hasMore ? '<p class="text-[10px] text-slate-400 mt-2">محسوب من القيود المحمّلة حتى الآن — اضغط «عرض المزيد» أسفل القيود لاكتمال الحساب.</p>' : '') +
     '</section>';
 }
@@ -1836,6 +1872,39 @@ function renderManage() {
   html += '<div class="bg-white rounded-2xl border border-slate-200/80 overflow-hidden">' + groupBtn('access', '2. الأسرة والصلاحيات وسجل التدقيق');
   if (isGroup('access')) {
     html += '<div class="px-4 pb-4 space-y-3 border-t border-slate-100 pt-3 text-xs">' +
+      '<div><div class="font-bold text-slate-700 mb-1.5">أسماء الأسرة</div>' +
+      '<p class="text-[10px] text-slate-400 mb-1.5">أسماء تُسجَّل القيود باسمها ولو لم يكن لصاحبها وصول للتطبيق. اختيار الاسم والمحفظة إلزامي عند كل قيد، ويمكن حفظ افتراضي على هذا الجهاز يُختار تلقائيًا.</p>' +
+      '<div class="flex items-center justify-between bg-slate-50 px-3 py-2 rounded-xl mb-1.5"><span class="font-bold text-slate-800">أنا</span>' +
+      '<button type="button" data-default-person="__me__" class="text-[11px] font-bold bg-white border border-slate-200 text-slate-600 px-2.5 py-1 rounded-lg">' + (userPrefGet('masrofatiDefaultPersonId') === '__me__' ? '★ الافتراضي' : 'اجعله افتراضيًا') + '</button></div>' +
+      (state.people.length ? '<div class="space-y-1.5">' + state.people.map(x =>
+        '<div class="flex items-center justify-between bg-slate-50 px-3 py-2 rounded-xl' + (x.active ? '' : ' opacity-55') + '">' +
+          '<span class="font-bold text-slate-800">' + esc(x.name) + (x.active ? '' : ' <span class="text-[10px] text-slate-400">· معطَّل</span>') + '</span>' +
+          '<span class="flex gap-1.5">' +
+            (x.active ? '<button type="button" data-default-person="' + esc(x.id) + '" class="text-[11px] font-bold bg-white border border-slate-200 text-slate-600 px-2.5 py-1 rounded-lg">' + (userPrefGet('masrofatiDefaultPersonId') === x.id ? '★ الافتراضي' : 'اجعله افتراضيًا') + '</button>' : '') +
+          (state.isOwner ?
+            '<button type="button" data-rename-person="' + esc(x.id) + '" class="text-[11px] font-bold bg-white border border-slate-200 text-slate-600 px-2.5 py-1 rounded-lg">إعادة تسمية</button>' +
+            '<button type="button" data-toggle-person="' + esc(x.id) + '" class="text-[11px] font-bold bg-white border ' + (x.active ? 'border-red-200 text-red-600' : 'border-emerald-200 text-[#0F5132]') + ' px-2.5 py-1 rounded-lg">' + (x.active ? 'تعطيل' : 'تفعيل') + '</button>' : '') + '</span>' +
+        '</div>').join('') + '</div>' : '<div class="text-slate-400">لا أسماء بعد.</div>') +
+      (state.isOwner ? '<div class="flex items-center gap-2 mt-2"><input type="text" id="st-add-person" maxlength="50" placeholder="اسم جديد" class="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs outline-none focus:border-[#0F5132]">' +
+        '<button type="button" id="st-add-person-save" class="shrink-0 text-xs font-bold bg-[#0F5132] text-white px-3 py-2 rounded-xl">إضافة اسم</button></div>' : '') +
+      '</div>' +
+      '<div><div class="font-bold text-slate-700 mb-1.5">المحافظ</div>' +
+      '<p class="text-[10px] text-slate-400 mb-1.5">رصيد المحفظة = رصيدها الافتتاحي + الدخل المسجل عليها − المصروفات المسجلة عليها ± التحويلات. التحويل بين المحافظ لا يظهر دخلًا ولا مصروفًا.</p>' +
+      (state.wallets.length ? '<div class="space-y-1.5">' + state.wallets.map(x =>
+        '<div class="flex items-center justify-between bg-slate-50 px-3 py-2 rounded-xl' + (x.active ? '' : ' opacity-55') + '">' +
+          '<span><span class="font-bold text-slate-800">' + esc(x.name) + '</span>' + (x.active ? '' : ' <span class="text-[10px] text-slate-400">· معطَّلة</span>') +
+          ' <span class="text-[10px] text-slate-400">رصيد ' + money(x.balanceMinor || 0) + '</span></span>' +
+          '<span class="flex gap-1.5">' +
+            (x.active ? '<button type="button" data-default-wallet="' + esc(x.id) + '" class="text-[11px] font-bold bg-white border border-slate-200 text-slate-600 px-2.5 py-1 rounded-lg">' + (userPrefGet('masrofatiDefaultWalletId') === x.id ? '★ الافتراضية' : 'اجعلها افتراضية') + '</button>' : '') +
+          (state.isOwner ?
+            '<button type="button" data-edit-wallet="' + esc(x.id) + '" class="text-[11px] font-bold bg-white border border-slate-200 text-slate-600 px-2.5 py-1 rounded-lg">تعديل</button>' +
+            '<button type="button" data-toggle-wallet="' + esc(x.id) + '" class="text-[11px] font-bold bg-white border ' + (x.active ? 'border-red-200 text-red-600' : 'border-emerald-200 text-[#0F5132]') + ' px-2.5 py-1 rounded-lg">' + (x.active ? 'تعطيل' : 'تفعيل') + '</button>' : '') + '</span>' +
+        '</div>').join('') + '</div>' : '<div class="text-slate-400">لا محافظ بعد.</div>') +
+      (state.isOwner ? '<div class="flex items-center gap-2 mt-2"><input type="text" id="st-add-wallet" maxlength="50" placeholder="محفظة جديدة" class="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs outline-none focus:border-[#0F5132]">' +
+        '<input type="text" id="st-add-wallet-opening" inputmode="decimal" dir="ltr" placeholder="رصيد افتتاحي" class="w-28 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs outline-none focus:border-[#0F5132]">' +
+        '<button type="button" id="st-add-wallet-save" class="shrink-0 text-xs font-bold bg-[#0F5132] text-white px-3 py-2 rounded-xl">إضافة محفظة</button></div>' +
+        (state.wallets.filter(x => x.active).length >= 2 ? '<button type="button" id="open-transfer-btn" class="w-full mt-2 py-2.5 rounded-xl bg-emerald-50 border border-emerald-200 font-bold text-[#0F5132]">تحويل بين محفظتين</button>' : '') : '') +
+      '</div>' +
       '<div><div class="font-bold text-slate-700 mb-1.5">المالكون</div>' +
       '<p class="text-[10px] text-slate-400 mb-1.5">المالك الإضافي يعدّل كل ما يعدّله المالك الأساسي. المالك الأساسي لا يُزال من التطبيق؛ ونقله يدوي من الشيت.</p>' +
       (L.ownersList.length ? '<div class="space-y-1.5">' + L.ownersList.map(id =>
@@ -2228,6 +2297,136 @@ function bindSettingsEvents() {
       state.settingsFull = r; toast('تمت إضافة المعرّف.'); render();
     } catch (e) { showAlertMsg(errMessage(e)); }
   });
+  on('st-add-person-save', async () => {
+    const name = document.getElementById('st-add-person').value.trim();
+    if (!name) { showAlertMsg('اكتب الاسم أولًا.'); return; }
+    try {
+      const r = await api('addPerson', { name });
+      state.people = (r.people || []).map(x => ({ id: String(x.id || x.name), name: x.name, active: x.active !== false }));
+      toast('تمت إضافة الاسم.'); render();
+    } catch (e) { showAlertMsg(errMessage(e)); }
+  });
+  document.querySelectorAll('[data-default-person]').forEach(b => {
+    b.addEventListener('click', () => {
+      const id = b.dataset.defaultPerson;
+      try {
+        if (userPrefGet('masrofatiDefaultPersonId') === id) userPrefSet('masrofatiDefaultPersonId','');
+        else userPrefSet('masrofatiDefaultPersonId', id);
+      } catch (e) {}
+      toast('حُفظ الافتراضي على هذا الجهاز.'); render();
+    });
+  });
+  document.querySelectorAll('[data-default-wallet]').forEach(b => {
+    b.addEventListener('click', () => {
+      const id = b.dataset.defaultWallet;
+      try {
+        if (userPrefGet('masrofatiDefaultWalletId') === id) userPrefSet('masrofatiDefaultWalletId','');
+        else userPrefSet('masrofatiDefaultWalletId', id);
+      } catch (e) {}
+      toast('حُفظت الافتراضية على هذا الجهاز.'); render();
+    });
+  });
+  document.querySelectorAll('[data-rename-person]').forEach(b => {
+    b.addEventListener('click', () => {
+      const person = state.people.find(x => x.id === b.dataset.renamePerson);
+      if (!person) return;
+      openGenericModal('إعادة تسمية',
+        '<div class="space-y-3 text-xs">' +
+        '<input type="text" id="rename-person-input" maxlength="50" value="' + esc(person.name) + '" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 font-bold outline-none focus:border-[#0F5132]">' +
+        '<p class="text-[10px] text-slate-400">يُحدَّث الاسم في القيود السابقة المسجلة به أيضًا.</p>' +
+        '<button type="button" id="rename-person-save" class="w-full py-2.5 rounded-xl bg-[#0F5132] text-white font-bold">حفظ الاسم</button></div>');
+      document.getElementById('rename-person-save').addEventListener('click', async () => {
+        const name = document.getElementById('rename-person-input').value.trim();
+        if (!name) { showAlertMsg('اكتب الاسم أولًا.'); return; }
+        try {
+          const r = await api('renamePerson', { id: person.id, name });
+          state.people = (r.people || []).map(x => ({ id: String(x.id || x.name), name: x.name, active: x.active !== false }));
+          closeGenericModal(); toast('تم تحديث الاسم.'); invalidateAfterWrite(); render();
+        } catch (e) { showAlertMsg(errMessage(e)); }
+      });
+    });
+  });
+  document.querySelectorAll('[data-toggle-person]').forEach(b => {
+    b.addEventListener('click', async () => {
+      const person = state.people.find(x => x.id === b.dataset.togglePerson);
+      if (!person) return;
+      try {
+        const r = await api('setPersonActive', { id: person.id, active: !person.active });
+        state.people = (r.people || []).map(x => ({ id: String(x.id || x.name), name: x.name, active: x.active !== false }));
+        toast(person.active ? 'عُطِّل الاسم.' : 'فُعِّل الاسم.'); render();
+      } catch (e) { showAlertMsg(errMessage(e)); }
+    });
+  });
+  const applyWallets = r => { state.wallets = (r.wallets || []).map(x => ({ id: String(x.id || x.name), name: x.name, active: x.active !== false, openingMinor: x.openingMinor || 0, balanceMinor: x.balanceMinor != null ? x.balanceMinor : (x.openingMinor || 0) })); };
+  on('st-add-wallet-save', async () => {
+    const name = document.getElementById('st-add-wallet').value.trim();
+    const openingText = document.getElementById('st-add-wallet-opening').value.trim();
+    if (!name) { showAlertMsg('اكتب اسم المحفظة أولًا.'); return; }
+    let opening = '0';
+    if (openingText) { const parsed = parseAmount(openingText, state.baseCurrency); if (!parsed.ok) { showAlertMsg('الرصيد الافتتاحي غير صحيح.'); return; } opening = parsed.text; }
+    try {
+      const r = await api('addWallet', { name, opening });
+      applyWallets(r); toast('تمت إضافة المحفظة.'); render();
+    } catch (e) { showAlertMsg(errMessage(e)); }
+  });
+  document.querySelectorAll('[data-edit-wallet]').forEach(b => {
+    b.addEventListener('click', () => {
+      const wallet = state.wallets.find(x => x.id === b.dataset.editWallet);
+      if (!wallet) return;
+      openGenericModal('تعديل محفظة',
+        '<div class="space-y-3 text-xs">' +
+        '<div><label class="block text-slate-500 mb-1">الاسم</label>' +
+        '<input type="text" id="edit-wallet-name" maxlength="50" value="' + esc(wallet.name) + '" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 font-bold outline-none focus:border-[#0F5132]"></div>' +
+        '<div><label class="block text-slate-500 mb-1">الرصيد الافتتاحي (' + esc(state.baseCurrency) + ')</label>' +
+        '<input type="text" id="edit-wallet-opening" inputmode="decimal" dir="ltr" value="' + esc(minorToText(wallet.openingMinor || 0, state.baseCurrency)) + '" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 font-bold outline-none focus:border-[#0F5132]"></div>' +
+        '<button type="button" id="edit-wallet-save" class="w-full py-2.5 rounded-xl bg-[#0F5132] text-white font-bold">حفظ المحفظة</button></div>');
+      document.getElementById('edit-wallet-save').addEventListener('click', async () => {
+        const name = document.getElementById('edit-wallet-name').value.trim();
+        const parsed = parseAmount(document.getElementById('edit-wallet-opening').value.trim() || '0', state.baseCurrency);
+        if (!name) { showAlertMsg('اكتب الاسم أولًا.'); return; }
+        if (!parsed.ok) { showAlertMsg('الرصيد الافتتاحي غير صحيح.'); return; }
+        try {
+          const r = await api('updateWallet', { id: wallet.id, name, opening: parsed.text });
+          applyWallets(r); closeGenericModal(); toast('تم تحديث المحفظة.'); render();
+        } catch (e) { showAlertMsg(errMessage(e)); }
+      });
+    });
+  });
+  document.querySelectorAll('[data-toggle-wallet]').forEach(b => {
+    b.addEventListener('click', async () => {
+      const wallet = state.wallets.find(x => x.id === b.dataset.toggleWallet);
+      if (!wallet) return;
+      try {
+        const r = await api('setWalletActive', { id: wallet.id, active: !wallet.active });
+        applyWallets(r); toast(wallet.active ? 'عُطِّلت المحفظة.' : 'فُعِّلت المحفظة.'); render();
+      } catch (e) { showAlertMsg(errMessage(e)); }
+    });
+  });
+  on('open-transfer-btn', () => {
+    const act = state.wallets.filter(x => x.active);
+    const opts = sel => act.map(x => '<option value="' + esc(x.id) + '"' + (x.id === sel ? ' selected' : '') + '>' + esc(x.name) + ' — ' + money(x.balanceMinor || 0) + '</option>').join('');
+    openGenericModal('تحويل بين محفظتين',
+      '<div class="space-y-3 text-xs">' +
+      '<div><label class="block text-slate-500 mb-1">من محفظة</label><select id="tr-from" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 font-bold">' + opts(act[0].id) + '</select></div>' +
+      '<div><label class="block text-slate-500 mb-1">إلى محفظة</label><select id="tr-to" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 font-bold">' + opts(act[1].id) + '</select></div>' +
+      '<div><label class="block text-slate-500 mb-1">المبلغ (' + esc(state.baseCurrency) + ')</label>' +
+      '<input type="text" id="tr-amount" inputmode="decimal" dir="ltr" placeholder="0.00" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 font-bold outline-none focus:border-[#0F5132]"></div>' +
+      '<div><label class="block text-slate-500 mb-1">التاريخ</label>' +
+      '<input type="date" id="tr-date" value="' + cairoTodayStr() + '" max="' + cairoTodayStr() + '" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 outline-none focus:border-[#0F5132]"></div>' +
+      '<button type="button" id="tr-save" class="w-full py-2.5 rounded-xl bg-[#0F5132] text-white font-bold">تنفيذ التحويل</button></div>');
+    document.getElementById('tr-save').addEventListener('click', async () => {
+      const fromId = document.getElementById('tr-from').value;
+      const toId = document.getElementById('tr-to').value;
+      const parsed = parseAmount(document.getElementById('tr-amount').value, state.baseCurrency);
+      const date = document.getElementById('tr-date').value;
+      if (fromId === toId) { showAlertMsg('اختر محفظتين مختلفتين.'); return; }
+      if (!parsed.ok || !date) { showAlertMsg('المبلغ أو التاريخ غير صحيح.'); return; }
+      try {
+        const r = await api('transferWallet', { fromId, toId, amount: parsed.text, date });
+        applyWallets(r); closeGenericModal(); toast('تم التحويل.'); render();
+      } catch (e) { showAlertMsg(errMessage(e)); }
+    });
+  });
   on('st-add-owner-save', async () => {
     const id = document.getElementById('st-add-owner').value.trim();
     const L = settingsLists();
@@ -2287,7 +2486,7 @@ function bindSettingsEvents() {
 }
 
 /* ================= ورقة الإضافة / التعديل ================= */
-const addForm = { type: 'expense', category: '', item: '', source: '', clientId: null };
+const addForm = { type: 'expense', category: '', item: '', source: '', clientId: null, personId: '', walletId: '', externalPayer: false };
 function openAddSheet(prefill) {
   prefill = prefill || {};
   state.editing = prefill.editing || null;
@@ -2296,6 +2495,21 @@ function openAddSheet(prefill) {
   addForm.item = prefill.item || '';
   addForm.source = prefill.source || (state.sources[0] || '');
   addForm.clientId = uuidv4(); // fresh clientId per add attempt; reused on retry
+  addForm.externalPayer = !!(state.editing && state.editing.externalPayer);
+  if (prefill.personId !== undefined) addForm.personId = prefill.personId;
+  else if (state.editing) {
+    const ep = state.people.find(x => x.name === state.editing.userName);
+    addForm.personId = ep ? ep.id : '__me__';
+  } else {
+    try { addForm.personId = userPrefGet('masrofatiDefaultPersonId') || userPrefGet('masrofatiPersonId') || ''; } catch (e) { addForm.personId = ''; }
+    if (addForm.personId && addForm.personId !== '__me__' && !state.people.some(x => x.id === addForm.personId && x.active)) addForm.personId = '';
+  }
+  if (prefill.walletId !== undefined) addForm.walletId = prefill.walletId;
+  else if (state.editing) addForm.walletId = state.editing.walletId || '';
+  else {
+    try { addForm.walletId = userPrefGet('masrofatiDefaultWalletId') || userPrefGet('masrofatiWalletId') || ''; } catch (e) { addForm.walletId = ''; }
+    if (addForm.walletId && !state.wallets.some(x => x.id === addForm.walletId && x.active)) addForm.walletId = '';
+  }
   document.getElementById('add-sheet-title').textContent =
     state.editing ? (addForm.type === 'income' ? 'تعديل دخل' : 'تعديل مصروف') : 'إضافة قيد جديد';
   document.getElementById('add-amount').value = prefill.amountText ||
@@ -2381,6 +2595,60 @@ function renderAddSheetFields() {
   document.querySelectorAll('[data-pick-item]').forEach(btn => {
     btn.addEventListener('click', () => { addForm.item = btn.dataset.pickItem; renderAddSheetFields(); });
   });
+  const personWrap = document.getElementById('add-person-chips');
+  if (personWrap) {
+    const chip = (id, label) => {
+      const active = addForm.personId === id;
+      return '<button type="button" data-pick-person="' + esc(id) + '" class="px-3 py-1.5 rounded-xl text-xs font-bold border transition-all ' +
+        (active ? 'bg-[#0F5132] text-white border-[#0F5132]' : 'bg-slate-50 text-slate-700 border-slate-200') + '">' + esc(label) + '</button>';
+    };
+    personWrap.innerHTML = (addForm.externalPayer ? '' : chip('__me__', 'أنا')) +
+      state.people.filter(x => x.active).map(x => chip(x.id, x.name)).join('') +
+      (state.people.some(x => x.active) ? '' : '<span class="text-[11px] text-slate-400 self-center">أضف أسماء الأسرة من الإدارة لتسجيل قيود باسمهم.</span>') +
+      (!addForm.personId ? '<span class="text-[11px] text-amber-600 self-center">اختيار الاسم إلزامي.</span>' : '');
+    personWrap.querySelectorAll('[data-pick-person]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        addForm.personId = btn.dataset.pickPerson;
+        try { userPrefSet('masrofatiPersonId', addForm.personId); } catch (e) {}
+        renderAddSheetFields();
+      });
+    });
+  }
+  const walletWrap = document.getElementById('add-wallet-chips');
+  if (walletWrap) {
+    const wchip = (id, label) => {
+      const active = addForm.walletId === id;
+      return '<button type="button" data-pick-wallet="' + esc(id) + '" class="px-3 py-1.5 rounded-xl text-xs font-bold border transition-all ' +
+        (active ? 'bg-amber-600 text-white border-amber-600' : 'bg-slate-50 text-slate-700 border-slate-200') + '">' + esc(label) + '</button>';
+    };
+    walletWrap.innerHTML =
+      state.wallets.filter(x => x.active).map(x => wchip(x.id, x.name)).join('') +
+      (state.wallets.some(x => x.active)
+        ? (!addForm.walletId ? '<span class="text-[11px] text-amber-600 self-center">اختيار المحفظة إلزامي.</span>' : '')
+        : '<span class="text-[11px] text-amber-600 self-center">لا محافظ بعد — أضف محفظة من الإدارة أولًا، فاختيارها إلزامي.</span>');
+    walletWrap.querySelectorAll('[data-pick-wallet]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        addForm.walletId = btn.dataset.pickWallet;
+        try { userPrefSet('masrofatiWalletId', addForm.walletId); } catch (e) {}
+        renderAddSheetFields();
+      });
+    });
+  }
+  const extWrap = document.getElementById('add-external-wrap');
+  if (extWrap) {
+    extWrap.classList.toggle('hidden', addForm.type !== 'expense');
+    const extBtn = document.getElementById('add-external-btn');
+    extBtn.className = 'w-full py-2.5 rounded-xl border text-xs font-bold transition-all ' +
+      (addForm.externalPayer ? 'bg-amber-600 border-amber-600 text-white' : 'bg-slate-50 border-slate-200 text-slate-600');
+    extBtn.textContent = addForm.externalPayer ? '✓ على حساب الغير — اختر اسم الدافع أعلاه' : 'دفعه شخص خارج الأسرة (على حساب الغير)';
+    extBtn.onclick = () => {
+      addForm.externalPayer = !addForm.externalPayer;
+      if (addForm.externalPayer && addForm.personId === '__me__') addForm.personId = '';
+      renderAddSheetFields();
+    };
+  }
+  const walletWrapEl = document.getElementById('add-wallet-wrap');
+  if (walletWrapEl) walletWrapEl.classList.toggle('hidden', addForm.externalPayer);
   validateAddForm();
 }
 function addFormValid() {
@@ -2388,6 +2656,8 @@ function addFormValid() {
   const parsed = parseAmount(document.getElementById('add-amount').value, cur);
   const date = document.getElementById('add-date').value;
   if (!parsed.ok || !date || date > cairoTodayStr()) return false;
+  if (addForm.externalPayer) { if (!addForm.personId || addForm.personId === '__me__') return false; }
+  else if (!addForm.personId || !addForm.walletId) return false;
   if (addForm.type === 'expense') return !!addForm.category && !!addForm.item;
   return !!addForm.source;
 }
@@ -2414,9 +2684,16 @@ async function saveEntry() {
   const date = document.getElementById('add-date').value;
   const notes = document.getElementById('add-note').value.trim();
   const isExp = addForm.type === 'expense';
+  const person = state.people.find(x => x.id === addForm.personId);
   const payload = isExp
     ? { date, category: addForm.category, item: addForm.item, amount: parsed.text, currency: cur, notes }
     : { date, source: addForm.source, statement: notes || addForm.source, amount: parsed.text, currency: cur, notes: '' };
+  if (person) { payload.personId = person.id; payload.personName = person.name; }
+  else { payload.personId = ''; payload.personName = ''; }
+  const wallet = state.wallets.find(x => x.id === addForm.walletId);
+  payload.externalPayer = !!addForm.externalPayer;
+  if (wallet && !addForm.externalPayer) { payload.walletId = wallet.id; payload.walletName = wallet.name; }
+  else { payload.walletId = ''; payload.walletName = ''; }
   const btn = document.getElementById('save-entry-btn');
   btn.disabled = true; btn.textContent = 'جارٍ الحفظ…';
   setMainButton({ visible: true, text: 'جارٍ الحفظ…', enabled: false, progress: true, onClick: saveEntry });
