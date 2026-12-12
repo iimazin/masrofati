@@ -56,7 +56,8 @@
   body{font-family:var(--font-main)!important;background-color:var(--bg)!important;color:var(--text)!important;font-variant-numeric:tabular-nums}
   .app-shell{background-color:var(--bg)!important}
   .bg-white{background-color:var(--surface)!important}
-  .bg-slate-50,.bg-slate-100{background-color:var(--surface-soft)!important}
+  .bg-slate-50{background-color:var(--surface)!important}
+  .bg-slate-100{background-color:var(--surface-soft)!important}
   .text-slate-800,.text-slate-700{color:var(--text)!important}
   .text-slate-600,.text-slate-500,.text-slate-400{color:var(--muted)!important}
   .border-slate-200,.border-slate-100{border-color:var(--border)!important}
@@ -66,6 +67,13 @@
   [class*="border-[#0F5132]"]{border-color:var(--accent)!important}
   nav.fixed{background-color:var(--surface)!important;border-top-color:var(--border)!important}
   input,select,textarea{background-color:var(--surface);color:var(--text)}
+
+  /* إصلاح تجاوزات الواجهة 2026-12-12 */
+  input,select,textarea{min-width:0!important;max-width:100%}
+  .grid>*{min-width:0}
+  .flex>input,.flex>select{flex:1 1 auto;min-width:0}
+  section .grid.grid-cols-3>div{min-width:0;overflow:hidden}
+  section .grid.grid-cols-3 .text-sm{font-size:12px!important;white-space:nowrap}
 </style>
 <script>
 try{var __t=localStorage.getItem('masrofatiTheme');var __m=localStorage.getItem('masrofatiMode');
@@ -992,7 +1000,7 @@ function renderToday() {
       '<div><div class="text-[10px] text-emerald-200">إنفاق اليوم</div><div class="text-sm font-bold text-amber-300">' + money(tExp) + '</div></div>' +
     '</div>';
   if (p) {
-    html += '<div class="flex items-center justify-between text-[11px] text-emerald-100/90 pt-1 border-t border-white/10">' +
+    html += '<div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11px] text-emerald-100/90 pt-1 border-t border-white/10">' +
       '<span>وتيرة الإنفاق: متوسط <strong>' + money(dailyAvg) + '</strong> / يوم</span>' +
       '<span>الإنفاق المتوقع نهاية الشهر: <strong class="text-amber-300">' + money(projected) + '</strong></span></div>';
     if (s.income > 0 && projectedSurplus < 0) {
@@ -1094,7 +1102,7 @@ function renderToday() {
         '<div style="width:' + ps.toFixed(1) + '%" class="bg-emerald-400"></div></div>' +
         '<span class="absolute -top-0.5 -bottom-0.5 w-[2px] bg-white shadow-[0_0_0_1px_rgba(15,23,42,0.35)] rounded" style="right:' + split[0] + '%" title="هدف الاحتياجات"></span>' +
         '<span class="absolute -top-0.5 -bottom-0.5 w-[2px] bg-white shadow-[0_0_0_1px_rgba(15,23,42,0.35)] rounded" style="right:' + (split[0] + split[1]) + '%" title="هدف الرغبات"></span></div>' +
-      '<div class="flex items-center justify-between text-[11px] text-slate-600">' +
+      '<div class="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[11px] text-slate-600">' +
         '<span class="flex items-center gap-1"><i class="w-2 h-2 rounded-full bg-[#0F5132] inline-block"></i> احتياجات ' + pctVal(pn) + ' <span class="text-slate-400">/ ' + pctVal(split[0], 0) + '</span></span>' +
         '<span class="flex items-center gap-1"><i class="w-2 h-2 rounded-full bg-amber-500 inline-block"></i> رغبات ' + pctVal(pw) + ' <span class="text-slate-400">/ ' + pctVal(split[1], 0) + '</span></span>' +
         '<span class="flex items-center gap-1"><i class="w-2 h-2 rounded-full bg-emerald-400 inline-block"></i> ادخار ' + pctVal(ps) + ' <span class="text-slate-400">/ ' + pctVal(split[2], 0) + '</span></span>' +
