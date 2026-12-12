@@ -1,5 +1,4 @@
 import { Hono } from 'hono';
-import { handle } from 'hono/vercel';
 
 export const config = { runtime: 'nodejs' };
 
@@ -12,4 +11,21 @@ app.get('/health', (c) => c.json({
   botConfigured: Boolean(process.env.BOT_TOKEN)
 }));
 
-export default handle(app);
+export default async function handler(req, res) {
+  const url = `https://${req.headers.host}${req.url}`;
+  const headers = new Headers();
+  for (const [k, v] of Object.entries(req.headers)) {
+    if (v !== undefined) headers.set(k, Array.isArray(v) ? v.join(',') : v);
+  }
+  let body;
+  if (req.method !== 'GET' && req.method !== 'HEAD') {
+    const chunks = [];
+    for await (const chunk of req) chunks.push(chunk);
+    const buf = Buffer.concat(chunks);
+    if (buf.length) body = buf;
+  }
+  const response = await app.fetch(new Request(url, { method: req.method, headers, body }));
+  res.statusCode = response.status;
+  response.headers.forEach((value, name) => res.setHeader(name, value));
+  res.end(Buffer.from(await response.arrayBuffer()));
+}
