@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ar" dir="rtl">
+<html lang="ar" dir="rtl" data-theme="emerald" data-mode="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -22,7 +22,7 @@
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Readex+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
   :root { --emerald-deep:#0F5132; --emerald-mid:#198754; --amber-accent:#D97706; --bg-canvas:#F4F6F4; }
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
@@ -42,7 +42,35 @@
   input.amount.invalid { border-color:#DC2626 !important; }
   .fx-line.stale { color:#DC2626 !important; }
   table.matrix th:first-child, table.matrix td:first-child { position:sticky; right:0; background:#F8FAFC; }
+
+  /* ===== هوية مِحور (v2.7.0): ثيمات × فاتح/داكن فوق المكونات الحالية ===== */
+  @font-face{font-family:'Thmanyah Sans';src:url('https://cdn.jsdelivr.net/gh/nicholasgasior/gfonts-arabic@main/fonts/IBMPlexSansArabic-Regular.woff2') format('woff2');font-weight:400;font-display:swap}
+  :root{--font-main:'Thmanyah Sans','IBM Plex Sans Arabic','Readex Pro',sans-serif;--bg:#EEF7F3;--surface:#fff;--surface-soft:#D3F3E4;--hero-bg:#093828;--text:#111318;--muted:#5F6B7A;--border:#E2E8F0;--accent:#0D7A52;--accent-fg:#fff;color-scheme:light}
+  [data-theme="bento"]{--bg:#F4F7FA;--surface-soft:#DFF1FA;--hero-bg:#0F1115;--accent:#111318}
+  [data-theme="amber"]{--bg:#FCF8F0;--surface-soft:#FDECC8;--hero-bg:#1F1912;--accent:#D97706}
+  [data-theme="obsidian"]{--bg:#0D1017;--surface:#161B24;--surface-soft:#1F2837;--hero-bg:#07090D;--text:#F1F5F9;--muted:#94A3B8;--border:#263042;--accent:#38BDF8;--accent-fg:#081018;color-scheme:dark}
+  [data-mode="dark"]{color-scheme:dark;--bg:#0D1017;--surface:#161B24;--surface-soft:#1F2837;--hero-bg:#07090D;--text:#F1F5F9;--muted:#94A3B8;--border:#263042}
+  [data-mode="dark"][data-theme="bento"]{--accent:#E2E8F0;--accent-fg:#0D1017;--surface-soft:#1E293B}
+  [data-mode="dark"][data-theme="emerald"]{--accent:#34D399;--accent-fg:#052E22;--surface-soft:#12352A;--hero-bg:#06231A}
+  [data-mode="dark"][data-theme="amber"]{--accent:#FBBF24;--accent-fg:#2A1D02;--surface-soft:#3A2C12;--hero-bg:#1C1408}
+  body{font-family:var(--font-main)!important;background-color:var(--bg)!important;color:var(--text)!important;font-variant-numeric:tabular-nums}
+  .app-shell{background-color:var(--bg)!important}
+  .bg-white{background-color:var(--surface)!important}
+  .bg-slate-50,.bg-slate-100{background-color:var(--surface-soft)!important}
+  .text-slate-800,.text-slate-700{color:var(--text)!important}
+  .text-slate-600,.text-slate-500,.text-slate-400{color:var(--muted)!important}
+  .border-slate-200,.border-slate-100{border-color:var(--border)!important}
+  .rounded-2xl{border-radius:20px!important}
+  [class*="bg-[#0F5132]"]{background-color:var(--accent)!important;color:var(--accent-fg)!important}
+  [class*="text-[#0F5132]"]{color:var(--accent)!important}
+  [class*="border-[#0F5132]"]{border-color:var(--accent)!important}
+  nav.fixed{background-color:var(--surface)!important;border-top-color:var(--border)!important}
+  input,select,textarea{background-color:var(--surface);color:var(--text)}
 </style>
+<script>
+try{var __t=localStorage.getItem('masrofatiTheme');var __m=localStorage.getItem('masrofatiMode');
+if(__t)document.documentElement.dataset.theme=__t;if(__m)document.documentElement.dataset.mode=__m;}catch(e){}
+</script>
 </head>
 <body>
 <div id="loading-screen" class="app-shell flex flex-col items-center justify-center text-center px-6">
@@ -450,7 +478,7 @@ const state = {
   homeSummary: null, homeEntries: [], homeError: '',
   savingsTargetMinor: 0, savingsSavedMinor: 0, pace: null,
   homeGroup: null, homeSplit: null, // byGroup + split from getReport(current month)
-  settingsFull: null, editing: null,
+  settingsFull: null, editing: null, userPrefs: null, confirmingRecurring: null,
   budgetProgress: null, budgets: [], recurringRules: [], auditLog: [],
   editingBudget: null, editingRule: null,
   // model-6 navigation / screens
@@ -467,7 +495,8 @@ const charts = {};
 function saveLastUsed() { try { if (state.lastCategory) localStorage.setItem('exp_last_category', state.lastCategory); } catch (e) {} }
 function loadLastUsed() { try { state.lastCategory = localStorage.getItem('exp_last_category') || ''; } catch (e) { state.lastCategory = ''; } }
 function splitTargets() {
-  const s = (state.homeSplit && state.homeSplit.length === 3) ? state.homeSplit
+  const s = (state.userPrefs && state.userPrefs.split && state.userPrefs.split.length === 3) ? state.userPrefs.split
+    : (state.homeSplit && state.homeSplit.length === 3) ? state.homeSplit
     : ((state.settingsFull && state.settingsFull.needsWantsSavingsSplit && state.settingsFull.needsWantsSavingsSplit.length === 3)
        ? state.settingsFull.needsWantsSavingsSplit : [50, 30, 20]);
   return s.map(Number);
@@ -621,6 +650,7 @@ function applyBootstrap(d) {
     state.rates[k] = (v && typeof v === 'object') ? { rate: v.rate || v.fxRate, date: v.date || v.fxDate } : { rate: v, date: state.fxSnapshotDate };
   });
   state.people = (d.people || []).map(x => typeof x === 'string' ? { id: x, name: x, active: true } : { id: String(x.id || x.name), name: x.name, active: x.active !== false && x.active !== 'FALSE' });
+  if (d.userPrefs) state.userPrefs = d.userPrefs;
   state.wallets = (d.wallets || []).map(x => ({ id: String(x.id || x.name), name: x.name, active: x.active !== false && x.active !== 'FALSE', openingMinor: x.openingMinor || 0, balanceMinor: x.balanceMinor != null ? x.balanceMinor : (x.openingMinor || 0) }));
   state.lastItems = d.lastItems || d.recentItems || d.last5 || [];
   state.topItems = d.topItems || [];
@@ -823,8 +853,8 @@ function attentionHTML() {
   (state.wallets || []).filter(x => x.active && (x.balanceMinor || 0) < 0).forEach(x => {
     items.push({ tone: 'red', text: 'رصيد محفظة «' + x.name + '» سالب: ' + money(x.balanceMinor) + '.' });
   });
-  (state.upcomingRecurring || []).filter(u => u.overdue).forEach(u => {
-    items.push({ tone: 'red', text: 'قيد متكرر فات موعده ولم يُنفَّذ: ' + u.item + ' · ' + u.category + ' — ' + money(u.amountMinor, u.currency || state.baseCurrency) + ' (كان ' + fmtDate(u.date) + ').' });
+  (state.upcomingRecurring || []).filter(u => u.overdue || u.date === cairoTodayStr()).forEach(u => {
+    items.push({ tone: 'red', recurring: u, text: (u.overdue ? 'قيد متكرر فات موعده ولم يُؤكَّد دفعه: ' : 'قيد متكرر مستحق اليوم: ') + u.item + ' · ' + u.category + ' — ' + money(u.amountMinor, u.currency || state.baseCurrency) + ' (كان ' + fmtDate(u.date) + ').' });
   });
   if (!items.length) return '';
   return '<section class="bg-amber-50 rounded-2xl p-3.5 border border-amber-200/80">' +
@@ -832,7 +862,9 @@ function attentionHTML() {
     '<div class="space-y-1.5">' + items.map(it =>
       '<div class="flex items-start gap-1.5 text-[11px] font-semibold ' + (it.tone === 'red' ? 'text-red-700' : 'text-amber-800') + '">' +
       '<svg class="w-3.5 h-3.5 shrink-0 mt-px" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v4m0 4h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>' +
-      '<span>' + esc(it.text) + '</span></div>').join('') + '</div></section>';
+      '<span class="flex-1">' + esc(it.text) + '</span>' +
+      (it.recurring ? '<span class="flex gap-1 shrink-0"><button type="button" data-confirm-recurring="' + esc(it.recurring.id) + '" class="bg-[#0F5132] text-white px-2.5 py-1 rounded-lg font-bold">أكّدت الدفع</button><button type="button" data-skip-recurring="' + esc(it.recurring.id) + '" class="bg-white border border-slate-200 text-slate-600 px-2.5 py-1 rounded-lg font-bold">تخطي الشهر</button></span>' : '') +
+      '</div>').join('') + '</div></section>';
 }
 function topBudgetsHTML() {
   const prog = ((state.budgetProgress && state.budgetProgress.progress) || []).slice();
@@ -2028,7 +2060,40 @@ function renderManage() {
   const saveBtn = (id, label) => state.isOwner ? '<button type="button" id="' + id + '" class="w-full py-2.5 rounded-xl bg-amber-600 text-white font-bold text-xs">' + label + '</button>' : '';
   html += '<div class="bg-white rounded-2xl border border-slate-200/80 overflow-hidden">' + groupBtn('prefs', '3. تفضيلات الأسرة والادخار والبيانات');
   if (isGroup('prefs')) {
+    const up = state.userPrefs || {};
+    const upSplit = (up.split && up.split.length === 3) ? up.split.join('، ') : splitVal;
     html += '<div class="px-4 pb-4 space-y-4 border-t border-slate-100 pt-3 text-xs">' +
+      '<div class="bg-emerald-50/60 border border-emerald-100 rounded-xl p-3 space-y-2">' +
+        '<div class="font-bold text-slate-800">إسنادي الافتراضي وتقسيمتي</div>' +
+        '<p class="text-[10px] text-slate-500">يُحفظ على حسابك ويسري على كل أجهزتك والإضافة السريعة وتأكيد المتكرر، وتستطيع تغييره عند كل قيد دون تغيير الافتراضي.</p>' +
+        '<div class="grid grid-cols-2 gap-2">' +
+          '<div><label class="block text-[11px] text-slate-500 mb-1" for="up-person">الاسم الافتراضي</label>' +
+          '<select id="up-person" class="w-full bg-white border border-slate-200 rounded-xl px-2.5 py-2 font-bold outline-none">' +
+            '<option value="__me__"' + (!up.defaultPersonId || up.defaultPersonId === '__me__' ? ' selected' : '') + '>أنا</option>' +
+            state.people.filter(x => x.active).map(x => '<option value="' + esc(x.id) + '"' + (up.defaultPersonId === x.id ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('') +
+          '</select></div>' +
+          '<div><label class="block text-[11px] text-slate-500 mb-1" for="up-wallet">المحفظة الافتراضية</label>' +
+          '<select id="up-wallet" class="w-full bg-white border border-slate-200 rounded-xl px-2.5 py-2 font-bold outline-none">' +
+            '<option value="">— اختر محفظة —</option>' +
+            state.wallets.filter(x => x.active).map(x => '<option value="' + esc(x.id) + '"' + (up.defaultWalletId === x.id ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('') +
+          '</select></div>' +
+        '</div>' +
+        '<div><label class="block text-[11px] text-slate-500 mb-1" for="up-split">تقسيمة التوازن الخاصة بي — احتياجات، رغبات، ادخار (%)</label>' +
+        '<input type="text" id="up-split" inputmode="decimal" dir="ltr" placeholder="مثال: 50، 30، 20" value="' + esc(upSplit) + '" class="w-full bg-white border border-slate-200 rounded-xl px-2.5 py-2 font-bold outline-none"></div>' +
+        '<button type="button" id="up-save" class="w-full py-2.5 rounded-xl bg-[#0F5132] text-white font-bold">حفظ إسنادي الافتراضي</button>' +
+      '</div>' +
+      '<div class="bg-slate-50 border border-slate-100 rounded-xl p-3 space-y-2">' +
+        '<div class="font-bold text-slate-800">المظهر — هوية مِحور</div>' +
+        '<div class="grid grid-cols-4 gap-2">' +
+          [['bento','بينتو','#111318'],['emerald','زمردي','#0D7A52'],['amber','كهرماني','#D97706'],['obsidian','أوبسيديان','#38BDF8']].map(t =>
+            '<button type="button" data-theme-opt="' + t[0] + '" class="border-2 rounded-2xl p-2 font-bold bg-white ' + (document.documentElement.dataset.theme === t[0] ? 'border-[#0F5132]' : 'border-slate-200') + '"><span class="block w-7 h-7 rounded-[10px] mx-auto mb-1" style="background:' + t[2] + '"></span>' + t[1] + '</button>').join('') +
+        '</div>' +
+        '<div class="flex items-center justify-between"><span class="text-slate-600 font-semibold">الوضع</span>' +
+          '<span class="flex bg-white border border-slate-200 rounded-full p-0.5">' +
+            '<button type="button" data-mode-opt="light" class="px-4 py-1 rounded-full font-bold ' + (document.documentElement.dataset.mode !== 'dark' ? 'bg-[#0F5132] text-white' : 'text-slate-500') + '">فاتح</button>' +
+            '<button type="button" data-mode-opt="dark" class="px-4 py-1 rounded-full font-bold ' + (document.documentElement.dataset.mode === 'dark' ? 'bg-[#0F5132] text-white' : 'text-slate-500') + '">داكن</button>' +
+          '</span></div>' +
+      '</div>' +
       '<div class="grid grid-cols-2 gap-2">' +
         '<div><label class="block text-[11px] text-slate-500 mb-1" for="st-name">اسم الأسرة</label>' +
         '<input type="text" id="st-name" maxlength="50" value="' + esc(state.householdName || '') + '"' + dis + ' class="w-full bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 font-bold outline-none focus:border-[#0F5132]"></div>' +
@@ -2364,6 +2429,27 @@ function bindSettingsEvents() {
     try { localStorage.removeItem('savingsGoalDeadline'); } catch (e) {}
     render();
   });
+  document.querySelectorAll('[data-theme-opt]').forEach(b => b.addEventListener('click', () => {
+    document.documentElement.dataset.theme = b.dataset.themeOpt;
+    try { localStorage.setItem('masrofatiTheme', b.dataset.themeOpt); } catch (e) {}
+    render();
+  }));
+  document.querySelectorAll('[data-mode-opt]').forEach(b => b.addEventListener('click', () => {
+    document.documentElement.dataset.mode = b.dataset.modeOpt;
+    try { localStorage.setItem('masrofatiMode', b.dataset.modeOpt); } catch (e) {}
+    render();
+  }));
+  on('up-save', async () => {
+    try {
+      const r = await api('setUserPrefs', {
+        defaultPersonId: document.getElementById('up-person').value,
+        defaultWalletId: document.getElementById('up-wallet').value,
+        split: document.getElementById('up-split').value.trim()
+      });
+      state.userPrefs = r.userPrefs;
+      toast('حُفظ إسنادك الافتراضي على حسابك.'); render();
+    } catch (e) { showAlertMsg(errMessage(e)); }
+  });
   on('st-split-save', async () => {
     const v = document.getElementById('st-split').value.trim();
     try {
@@ -2571,10 +2657,11 @@ function bindSettingsEvents() {
 }
 
 /* ================= ورقة الإضافة / التعديل ================= */
-const addForm = { type: 'expense', category: '', item: '', source: '', clientId: null, personId: '', walletId: '', externalPayer: false };
+const addForm = { type: 'expense', category: '', item: '', source: '', clientId: null, personId: '', walletId: '', externalPayer: false, recurringRuleId: null };
 function openAddSheet(prefill) {
   prefill = prefill || {};
   state.editing = prefill.editing || null;
+  addForm.recurringRuleId = prefill.recurringRuleId || null;
   addForm.type = prefill.type || (state.editing ? state.editing.type : 'expense');
   addForm.category = prefill.category || state.lastCategory || (state.categories[0] ? state.categories[0].name : '');
   addForm.item = prefill.item || '';
@@ -2586,17 +2673,18 @@ function openAddSheet(prefill) {
     const ep = state.people.find(x => x.name === state.editing.userName);
     addForm.personId = ep ? ep.id : '__me__';
   } else {
-    try { addForm.personId = userPrefGet('masrofatiDefaultPersonId') || userPrefGet('masrofatiPersonId') || ''; } catch (e) { addForm.personId = ''; }
+    try { addForm.personId = (state.userPrefs && state.userPrefs.defaultPersonId) || userPrefGet('masrofatiDefaultPersonId') || userPrefGet('masrofatiPersonId') || ''; } catch (e) { addForm.personId = ''; }
     if (addForm.personId && addForm.personId !== '__me__' && !state.people.some(x => x.id === addForm.personId && x.active)) addForm.personId = '';
   }
   if (prefill.walletId !== undefined) addForm.walletId = prefill.walletId;
   else if (state.editing) addForm.walletId = state.editing.walletId || '';
   else {
-    try { addForm.walletId = userPrefGet('masrofatiDefaultWalletId') || userPrefGet('masrofatiWalletId') || ''; } catch (e) { addForm.walletId = ''; }
+    try { addForm.walletId = (state.userPrefs && state.userPrefs.defaultWalletId) || userPrefGet('masrofatiDefaultWalletId') || userPrefGet('masrofatiWalletId') || ''; } catch (e) { addForm.walletId = ''; }
     if (addForm.walletId && !state.wallets.some(x => x.id === addForm.walletId && x.active)) addForm.walletId = '';
   }
   document.getElementById('add-sheet-title').textContent =
-    state.editing ? (addForm.type === 'income' ? 'تعديل دخل' : 'تعديل مصروف') : 'إضافة قيد جديد';
+    addForm.recurringRuleId ? 'تأكيد دفع قيد متكرر'
+    : state.editing ? (addForm.type === 'income' ? 'تعديل دخل' : 'تعديل مصروف') : 'إضافة قيد جديد';
   document.getElementById('add-amount').value = prefill.amountText ||
     (prefill.amountMinor != null ? minorToText(prefill.amountMinor, prefill.currency || state.baseCurrency) : '');
   document.getElementById('add-currency').value = prefill.currency || state.baseCurrency;
@@ -2757,7 +2845,7 @@ function validateAddForm() {
   const ok = addFormValid();
   const btn = document.getElementById('save-entry-btn');
   btn.disabled = !ok;
-  btn.textContent = state.editing ? 'حفظ التعديل' : 'حفظ القيد';
+  btn.textContent = addForm.recurringRuleId ? 'أكّدت الدفع — سجّل القيد' : state.editing ? 'حفظ التعديل' : 'حفظ القيد';
   setMainButton({ visible: true, text: state.editing ? 'حفظ التعديل' : (addForm.type === 'income' ? 'حفظ الدخل' : 'حفظ المصروف'), enabled: ok, onClick: saveEntry });
 }
 let saveEntryBusy = false;
@@ -2783,11 +2871,12 @@ async function saveEntry() {
   btn.disabled = true; btn.textContent = 'جارٍ الحفظ…';
   setMainButton({ visible: true, text: 'جارٍ الحفظ…', enabled: false, progress: true, onClick: saveEntry });
   try {
-    if (state.editing) await api('updateEntry', Object.assign({ id: state.editing.id }, payload));
+    if (addForm.recurringRuleId) await api('confirmRecurring', { ruleId: addForm.recurringRuleId, date, amount: parsed.text, personId: payload.personId, walletId: payload.walletId });
+    else if (state.editing) await api('updateEntry', Object.assign({ id: state.editing.id }, payload));
     else if (isExp) await api('addExpense', Object.assign({ clientId: addForm.clientId }, payload));
     else await api('addIncome', Object.assign({ clientId: addForm.clientId }, payload));
     hapticSuccess();
-    toast(state.editing ? 'تم حفظ التعديل.' : (isExp ? 'تم حفظ المصروف.' : 'تم حفظ الدخل.'));
+    toast(addForm.recurringRuleId ? 'تم تأكيد الدفع وتسجيل القيد.' : state.editing ? 'تم حفظ التعديل.' : (isExp ? 'تم حفظ المصروف.' : 'تم حفظ الدخل.'));
     if (isExp) { state.lastCategory = addForm.category; saveLastUsed(); }
     invalidateAfterWrite();
     closeAddSheet();
@@ -2827,7 +2916,26 @@ function bindEntryActions(root) {
     });
   });
 }
+function bindRecurringActions(root) {
+  (root || document).querySelectorAll('[data-confirm-recurring]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const u = (state.upcomingRecurring || []).find(x => String(x.id) === btn.dataset.confirmRecurring);
+      if (!u) return;
+      openAddSheet({ type: 'expense', category: u.category, item: u.item, amountMinor: u.amountMinor, currency: u.currency || state.baseCurrency, recurringRuleId: u.id });
+    });
+  });
+  (root || document).querySelectorAll('[data-skip-recurring]').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      try {
+        await api('skipRecurring', { ruleId: btn.dataset.skipRecurring });
+        toast('تم تخطي هذا القيد هذا الشهر.');
+        await loadHomeExtras(); render();
+      } catch (e) { showAlertMsg(errMessage(e)); }
+    });
+  });
+}
 function bindDynamicEvents() {
+  bindRecurringActions(document);
   bindEntryActions(document);
   const on = (id, fn) => { const el = document.getElementById(id); if (el) el.addEventListener('click', fn); };
   on('quick-search-jump', () => {
