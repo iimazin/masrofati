@@ -177,12 +177,12 @@ const html = readFileSync(new URL('../public/index.html', import.meta.url), 'utf
 const helperSrc = html.slice(html.indexOf('const EXP'), html.indexOf('// تطبيق نظام الأرقام'));
 const prefsStore = {};
 const makeHelpers = new Function('localStorage', 'D', helperSrc +
-  '; return {convertDigits, normalizeDigits, currencyLabel, money};');
+  '; return {convertDigits, normalizeDigits, currencyLabel, money, moneyPair, amountOnly};');
 const helpersFor = (appearance, base='EGP') => makeHelpers(
   { getItem: () => JSON.stringify(appearance) }, { household: { base_currency: base } });
 t('digits western default no eastern leak', () => {
   const h = helpersFor({});
-  assert.equal(h.money(239700, 'EGP'), '2,397.00 EGP');
+  assert.equal(h.money(239700, 'EGP'), '<bdi class="money">2,397.00 EGP</bdi>');
   assert.equal(h.convertDigits('2026-12-12 · 89% · 50/30/20', 'western'), '2026-12-12 · 89% · 50/30/20');
 });
 t('digits eastern everywhere', () => {
@@ -232,5 +232,12 @@ t('digits option labels exempt from global conversion', () => {
   assert.ok(html.includes('id="digitsSel" data-keep-digits'));
   assert.ok(html.includes("closest('[data-keep-digits]')"));
   assert.ok(html.includes('مشرقية ٠١٢٣٤٥٦٧٨٩'));
+});
+t('savings pair single currency mark, bidi isolated', () => {
+  const h = helpersFor({});
+  assert.equal(h.moneyPair(0, 150000, 'EGP'), '<bdi class="money">0.00 / 1,500.00 EGP</bdi>');
+  assert.equal((h.moneyPair(0, 150000, 'EGP').match(/EGP/g)||[]).length, 1);
+  assert.ok(html.includes('moneyPair(saved, goal)'));
+  assert.ok(html.includes('.money{unicode-bidi:isolate;white-space:nowrap}'));
 });
 console.log(`digits/currency total ${passed} tests passed`);

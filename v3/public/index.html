@@ -73,6 +73,7 @@ details.card[open] summary{margin-bottom:10px}
 .chart{display:flex;align-items:flex-end;gap:4px;height:120px;margin:10px 0}
 .chart i{flex:1;background:var(--accent);border-radius:6px 6px 0 0;min-height:2px}
 .chart-labels{display:flex;gap:4px}.chart-labels span{flex:1;text-align:center;font-size:10px;color:var(--muted)}
+.money{unicode-bidi:isolate;white-space:nowrap}
 .badge{background:var(--danger);color:#fff;border-radius:99px;padding:0 6px;font-size:11px}
 .topbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
 body[data-density=compact]{font-size:14px}body[data-density=compact] .card{padding:10px}
@@ -142,12 +143,21 @@ function currencyLabel(cur){
   if (mode === 'arabic-name' && ar) return ar.name;
   return cur;
 }
-function money(minor, cur) {
+function amountOnly(minor, cur) {
   cur = cur || (D && D.household.base_currency) || 'EGP';
   const e = EXP[cur] ?? 2;
   const locale = digitMode() === 'eastern' ? 'ar-EG' : 'en-US';
   const n = (Number(minor) / 10**e).toLocaleString(locale, {minimumFractionDigits:e, maximumFractionDigits:e});
-  return convertDigits(n, digitMode()) + ' ' + currencyLabel(cur);
+  return convertDigits(n, digitMode());
+}
+function money(minor, cur) {
+  cur = cur || (D && D.household.base_currency) || 'EGP';
+  return `<bdi class="money">${amountOnly(minor, cur)} ${currencyLabel(cur)}</bdi>`;
+}
+// رقمان بعلامة عملة واحدة في النهاية، معزولا الاتجاه: 0.00 / 1,500.00 EGP
+function moneyPair(a, b, cur) {
+  cur = cur || (D && D.household.base_currency) || 'EGP';
+  return `<bdi class="money">${amountOnly(a, cur)} / ${amountOnly(b, cur)} ${currencyLabel(cur)}</bdi>`;
 }
 // تطبيق نظام الأرقام المختار على كل نص ظاهر بلا استثناء
 function applyDigits(root){
@@ -249,19 +259,19 @@ function renderHome(){
     <div><span class="small">المصروفات</span><b>${money(s.expenses)}</b></div>
     <div><span class="small">إنفاق اليوم</span><b>${money(todayExp)}</b></div></div></section>
   ${attn.length?`<section class="attn"><h2>يحتاج انتباهًا</h2>${attn.join('')}</section>`:''}
-  <section class="card"><h2>توازن أنواع المصروفات <span class="muted">(تقسيمتك ${D.split.join('/')})</span></h2>
-    ${s.balance.map(b=>`<div class="row"><span>${esc(b.group)}</span><span>${money(b.amount)} · ${b.pct}% <span class="muted">/ مستهدف ${b.target}%</span></span></div>
+  <section class="card"><h2>توازن أنواع المصروفات <span class="muted">(تقسيمتك <bdi class="money">${D.split.join('/')}</bdi>)</span></h2>
+    ${s.balance.map(b=>`<div class="row"><span>${esc(b.group)}</span><span>${money(b.amount)} · <bdi class="money">${b.pct}%</bdi> <span class="muted">/ مستهدف <bdi class="money">${b.target}%</bdi></span></span></div>
       <div class="bar"><i style="width:${Math.min(100,b.pct)}%"></i></div>`).join('')}
-    ${s.savingsRate!==null?`<p class="muted">معدل الادخار من الدخل: ${s.savingsRate}%</p>`:''}</section>
-  ${goal?`<section class="card"><h2>هدف الادخار</h2><div class="row"><span>ادخرت هذا الشهر</span><b>${money(saved)} / ${money(goal)}</b></div>
+    ${s.savingsRate!==null?`<p class="muted">معدل الادخار من الدخل: <bdi class="money">${s.savingsRate}%</bdi></p>`:''}</section>
+  ${goal?`<section class="card"><h2>هدف الادخار</h2><div class="row"><span>ادخرت هذا الشهر</span><b>${moneyPair(saved, goal)}</b></div>
     <div class="bar"><i style="width:${Math.min(100,saved/goal*100)}%"></i></div></section>`:''}
   ${budgetRows.length?`<section class="card"><h2>أقرب الميزانيات إلى حدها</h2>${budgetRows.map(b=>`
-    <div class="row"><span>${esc(b.category)}</span><span>${b.left>=0?'المتبقي '+money(b.left):'تجاوز '+money(-b.left)}</span></div>
+    <div class="row"><span>${esc(b.category)}</span><span>${b.left>=0?'المتبقي ':'تجاوز '}${money(Math.abs(b.left))}</span></div>
     <div class="bar"><i style="width:${b.pct}%"></i></div>`).join('')}</section>`:''}
   ${upcoming.length?`<section class="card"><h2>القادم من المتكرر</h2>${upcoming.map(r=>
     `<div class="row"><span>${esc(r.item)} <span class="muted">يوم ${r.day_of_month}</span></span><b>${money(r.amount_minor,r.currency)}</b></div>`).join('')}</section>`:''}
   ${D.topItems.length?`<section class="card"><h2>الأكثر استخدامًا</h2><div class="chips">${D.topItems.map((t,i)=>
-    `<button class="chip" onclick="quickFill(${i})">${esc(t.item)} ×${t.count}</button>`).join('')}</div></section>`:''}
+    `<button class="chip" onclick="quickFill(${i})">${esc(t.item)} <bdi class="money">×${t.count}</bdi></button>`).join('')}</div></section>`:''}
   <section class="card" data-settings-card="wallets"><h2>المحافظ</h2>${D.wallets.length?D.wallets.map(w=>
     `<div class="row"><span>${esc(w.name)}</span><b>${money(D.walletBalances[w.id]??w.opening_minor)}</b></div>`).join('')
     :'<p class="muted">لا محافظ بعد — أضف محفظة من الإعدادات، فالمحفظة إلزامية لكل قيد.</p>'}</section>
