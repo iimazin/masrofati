@@ -80,7 +80,7 @@ body[data-scale=large]{font-size:18px}
 </style>
 </head>
 <body>
-<div class="topbar"><b>مصروفاتي</b><span id="hijriDate" class="muted"></span>
+<div class="topbar"><span id="hijriDate" class="muted"></span>
 <button class="btn2" id="bellBtn" onclick="screen='notifications';render()">الإشعارات <span id="bellBadge"></span></button></div>
 <div id="app"><p class="muted">جارٍ التحميل…</p></div>
 <div id="tour"></div>
@@ -243,7 +243,7 @@ function renderHome(){
   const goal = D.household.savings_target_minor;
   const saved = (s.balance.find(b=>b.group==='ادخار')||{}).amount||0;
   $('#app').innerHTML = `
-  <h1>مصروفاتي <span class="muted">${esc(D.household.name)}</span></h1>
+  <h1>${esc(D.household.name)}</h1>
   <section class="hero"><div class="small">فائض ${esc(month)}</div><div class="big">${money(s.surplus)}</div>
     <div class="cols"><div><span class="small">الدخل</span><b>${money(s.income)}</b></div>
     <div><span class="small">المصروفات</span><b>${money(s.expenses)}</b></div>
