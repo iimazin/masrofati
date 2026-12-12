@@ -25,9 +25,9 @@ body{margin:0;font-family:var(--font);background:var(--bg);color:var(--text);fon
 h1{font-size:20px;margin:4px 0 12px}h2{font-size:13px;margin:0 0 10px}
 .card{background:var(--surface);border:1px solid var(--border);border-radius:20px;padding:16px;margin-bottom:12px}
 .hero{background:var(--hero);color:#fff;border-radius:20px;padding:20px;margin-bottom:12px}
-.hero .big{font-size:30px;font-weight:800}
+.hero .big{font-size:clamp(24px,8vw,30px);font-weight:800;white-space:nowrap}
 .cols{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center;margin-top:14px}
-.cols b{display:block;font-size:15px;overflow:hidden;text-overflow:ellipsis}
+.cols b{display:block;font-size:clamp(11px,3.8vw,15px);white-space:nowrap;overflow:visible}
 .muted{color:var(--muted);font-size:12px}.small{font-size:12px}
 .row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid var(--border)}
 .row:last-child{border-bottom:0}
