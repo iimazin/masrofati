@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" data-theme="emerald" data-mode="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>مصروفاتي v3</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#EEF7F3;--surface:#fff;--hero:#093828;--accent:#0D7A52;--text:#111318;--muted:#5F6B7A}
+*{box-sizing:border-box}body{margin:0;font-family:'IBM Plex Sans Arabic',sans-serif;background:var(--bg);color:var(--text);padding:20px}
+.hero{background:var(--hero);color:#fff;border-radius:20px;padding:24px;max-width:560px;margin:40px auto}
+.card{background:var(--surface);border-radius:20px;padding:18px;max-width:560px;margin:14px auto}
+.muted{color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="hero"><h1>مصروفاتي v3</h1><p>النموذج الموازي على نموذج مِحور — قيد البناء، والتطبيق الحي لم يُمسّ.</p></div>
+<div class="card"><b>حالة الخادم</b><p class="muted" id="health">جارٍ الفحص…</p></div>
+<script>
+fetch('/api/health').then(r=>r.json()).then(d=>{
+  document.getElementById('health').textContent =
+    'يعمل · Supabase ' + (d.supabaseConfigured?'مضبوط':'غير مضبوط بعد') +
+    ' · البوت ' + (d.botConfigured?'مضبوط':'غير مضبوط بعد');
+}).catch(()=>{document.getElementById('health').textContent='تعذر الوصول إلى الخادم';});
+</script>
+</body>
+</html>
