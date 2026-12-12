@@ -2036,7 +2036,7 @@ function renderManage() {
             '<button type="button" data-toggle-wallet="' + esc(x.id) + '" class="text-[11px] font-bold bg-white border ' + (x.active ? 'border-red-200 text-red-600' : 'border-emerald-200 text-[#0F5132]') + ' px-2.5 py-1 rounded-lg">' + (x.active ? 'تعطيل' : 'تفعيل') + '</button>' : '') + '</span>' +
         '</div>').join('') + '</div>' : '<div class="text-slate-400">لا محافظ بعد.</div>') +
       (state.isOwner ? '<div class="flex items-center gap-2 mt-2"><input type="text" id="st-add-wallet" maxlength="50" placeholder="محفظة جديدة" class="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs outline-none focus:border-[#0F5132]">' +
-        '<input type="text" id="st-add-wallet-opening" inputmode="decimal" dir="ltr" placeholder="رصيد افتتاحي" class="w-28 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs outline-none focus:border-[#0F5132]">' +
+        '<input type="text" id="st-add-wallet-opening" inputmode="decimal" dir="ltr" placeholder="رصيد افتتاحي" title="بعملة الأساس" class="w-28 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs outline-none focus:border-[#0F5132]">' +
         '<button type="button" id="st-add-wallet-save" class="shrink-0 text-xs font-bold bg-[#0F5132] text-white px-3 py-2 rounded-xl">إضافة محفظة</button></div>' +
         (state.wallets.filter(x => x.active).length >= 2 ? '<button type="button" id="open-transfer-btn" class="w-full mt-2 py-2.5 rounded-xl bg-emerald-50 border border-emerald-200 font-bold text-[#0F5132]">تحويل بين محفظتين</button>' : '') : '') +
       '</div>' +
