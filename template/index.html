@@ -74,6 +74,16 @@
   .flex>input,.flex>select{flex:1 1 auto;min-width:0}
   section .grid.grid-cols-3>div{min-width:0;overflow:hidden}
   section .grid.grid-cols-3 .text-sm{font-size:12px!important;white-space:nowrap}
+
+  /* مراجعة شاملة للتجاوزات: كل الشاشات */
+  html,body{overflow-x:hidden}
+  .flex>*{min-width:0}
+  button{max-width:100%}
+  svg{flex:none}
+  .text-3xl{overflow-wrap:anywhere}
+  #add-modal>div,#generic-modal>div{max-height:94dvh;overflow-y:auto;width:100%}
+  .grid-cols-7>*{min-width:0}
+  canvas{max-width:100%!important}
 </style>
 <script>
 try{var __t=localStorage.getItem('masrofatiTheme');var __m=localStorage.getItem('masrofatiMode');
