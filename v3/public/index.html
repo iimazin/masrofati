@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>مصروفاتي</title>
+<link rel="manifest" href="/manifest.json">
+<meta name="theme-color" content="#093828">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icon.svg">
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -52,14 +56,31 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 .seg{display:flex;background:var(--soft);border-radius:14px;padding:4px;margin-bottom:12px}
 .seg button{flex:1;border:0;background:none;padding:9px;border-radius:11px;font-weight:700;color:var(--text)}
 .seg button.on{background:var(--surface)}
+
+details.card summary{cursor:pointer;font-weight:800;font-size:13px}
+details.card[open] summary{margin-bottom:10px}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}
+.cal div{background:var(--soft);border-radius:10px;padding:6px 2px;font-size:11px;min-height:44px}
+.cal b{display:block;font-size:12px}
+.chart{display:flex;align-items:flex-end;gap:4px;height:120px;margin:10px 0}
+.chart i{flex:1;background:var(--accent);border-radius:6px 6px 0 0;min-height:2px}
+.chart-labels{display:flex;gap:4px}.chart-labels span{flex:1;text-align:center;font-size:10px;color:var(--muted)}
+.badge{background:var(--danger);color:#fff;border-radius:99px;padding:0 6px;font-size:11px}
+.topbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+body[data-density=compact]{font-size:14px}body[data-density=compact] .card{padding:10px}
+body[data-scale=large]{font-size:18px}
 </style>
 </head>
 <body>
+<div class="topbar"><b>مصروفاتي</b><span id="hijriDate" class="muted"></span>
+<button class="btn2" id="bellBtn" onclick="screen='notifications';render()">الإشعارات <span id="bellBadge"></span></button></div>
 <div id="app"><p class="muted">جارٍ التحميل…</p></div>
+<div id="tour"></div>
 <button class="fab hidden" id="fab" aria-label="إضافة قيد">+</button>
 <nav id="nav" class="hidden">
   <button data-screen="home" class="on">الرئيسة</button>
   <button data-screen="log">السجل</button>
+  <button data-screen="analysis">التحليل</button>
   <button data-screen="add">إضافة</button>
   <button data-screen="settings">الإعدادات</button>
 </nav>
@@ -68,6 +89,9 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 const tg = window.Telegram && window.Telegram.WebApp;
 if (tg) { tg.ready(); tg.expand(); }
 const initData = tg ? tg.initData : '';
+let sessionToken = localStorage.getItem('masrofati-session') || '';
+let householdId = localStorage.getItem('masrofati-household') || '';
+const inviteToken = new URLSearchParams(location.search).get('join') || '';
 let D = null, screen = 'home', month = new Date().toISOString().slice(0,7);
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -79,17 +103,27 @@ function money(minor, cur) {
 }
 function toast(t){ const d=document.createElement('div'); d.className='toast'; d.textContent=t; document.body.appendChild(d); setTimeout(()=>d.remove(),2600); }
 async function api(path, method='POST', body) {
-  const r = await fetch('/api'+path, {method, headers:{'Content-Type':'application/json','x-telegram-init-data':initData},
+  const r = await fetch('/api'+path, {method, headers:{'Content-Type':'application/json',
+    'x-telegram-init-data':initData, 'x-session-token':sessionToken,
+    'x-household-id':householdId, 'x-invite-token':inviteToken},
     body: body === undefined ? undefined : JSON.stringify(body)});
   const j = await r.json().catch(()=>({}));
   if (!r.ok || j.ok === false) throw new Error(j.message || 'حدث خطأ');
   return j;
 }
-async function load(){ D = await api('/bootstrap','POST',{month}); render(); }
+async function load(){ D = await api('/bootstrap','POST',{month});
+  householdId = D.household.id; localStorage.setItem('masrofati-household', householdId);
+  $('#bellBadge').innerHTML = D.notificationsUnread ? `<span class="badge">${D.notificationsUnread}</span>` : '';
+  render(); maybeTour(); }
 function applyAppearance(){
   const a = JSON.parse(localStorage.getItem('masrofati-appearance') || '{}');
   document.documentElement.dataset.theme = a.theme || 'emerald';
   document.documentElement.dataset.mode = a.mode || 'light';
+  document.body.dataset.density = a.density || 'normal';
+  document.body.dataset.scale = a.scale || 'normal';
+  const hd = document.getElementById('hijriDate');
+  if (hd) hd.textContent = a.hijri
+    ? new Intl.DateTimeFormat('ar-SA-u-ca-islamic', {day:'numeric',month:'long',year:'numeric'}).format(new Date()) : '';
 }
 applyAppearance();
 function personName(id){ const p=(D.people||[]).find(x=>x.id===id); return p?p.name:''; }
@@ -99,12 +133,14 @@ function entryRow(e, editBtn){
   return `<div class="row"><div><b>${esc(inc ? (e.source||'دخل') : (e.item||e.category))}</b>
     <div class="muted">${esc(e.date)} · ${esc(inc?'دخل':e.category)}${e.external_payer?' · على حساب الغير':''}${personName(e.person_id)?' · '+esc(personName(e.person_id)):''}${walletName(e.wallet_id)?' · '+esc(walletName(e.wallet_id)):''}</div></div>
     <div style="text-align:end"><b style="color:${inc?'var(--accent)':'inherit'}">${inc?'+':'−'}${money(e.amount_minor,e.currency)}</b>
-    ${editBtn?`<div><button class="btn2" onclick="openEdit('${e.id}')">تعديل</button></div>`:''}</div></div>`;
+    ${editBtn?`<div><button class="btn2" onclick="openEdit('${e.id}')">تعديل</button>
+    <button class="btn2" onclick="duplicateEntry('${e.id}')">نسخ</button></div>`:''}</div></div>`;
 }
 function render(){
   $('#nav').classList.remove('hidden'); $('#fab').classList.remove('hidden');
   document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.screen===screen));
-  ({home:renderHome, log:renderLog, add:renderAdd, settings:renderSettings})[screen]();
+  ({home:renderHome, log:renderLog, add:renderAdd, settings:renderSettings,
+    analysis:renderAnalysis, notifications:renderNotifications})[screen]();
 }
 function renderHome(){
   const s = D.summary, today = new Date().toISOString().slice(0,10);
@@ -147,26 +183,92 @@ function renderHome(){
     :'<p class="muted">لا محافظ بعد — أضف محفظة من الإعدادات، فالمحفظة إلزامية لكل قيد.</p>'}</section>
   <section class="card"><h2>أحدث القيود</h2>${D.entries.slice(0,8).map(e=>entryRow(e,true)).join('')||'<p class="muted">لا قيود هذا الشهر بعد.</p>'}</section>`;
 }
+let logView = 'list', logTrash = false, logEntries = null, logGroups = null;
 function renderLog(){
-  $('#app').innerHTML = `<h1>السجل</h1>
-  <section class="card"><div class="inline"><input type="month" id="monthPick" value="${month}">
-  <button class="btn2" onclick="month=document.getElementById('monthPick').value;load()">عرض</button></div>
-  <input id="search" placeholder="بحث في البنود والأنواع" oninput="filterLog(this.value)">
-  <div id="logRows">${D.entries.map(e=>entryRow(e,true)).join('')||'<p class="muted">لا قيود في هذا الشهر.</p>'}</div></section>`;
+  const entries = logEntries || D.entries;
+  $('#app').innerHTML = `<h1>السجل ${logTrash?'(سلة المحذوفات)':''}</h1>
+  <section class="card">
+  <div class="inline"><input type="month" id="monthPick" value="${month}">
+  <button class="btn2" onclick="month=document.getElementById('monthPick').value;logEntries=null;load()">عرض</button></div>
+  <input id="search" placeholder="بحث في البنود والأنواع والملاحظات">
+  <div class="grid2">
+    <select id="fType"><option value="">الكل</option><option value="expense">مصروفات</option><option value="income">دخل</option></select>
+    <select id="fCat"><option value="">كل الأنواع</option>${D.categories.map(c=>`<option>${esc(c.name)}</option>`).join('')}</select>
+    <select id="fPerson"><option value="">كل الأسماء</option>${D.people.map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join('')}</select>
+    <select id="fWallet"><option value="">كل المحافظ</option>${D.wallets.map(w=>`<option value="${w.id}">${esc(w.name)}</option>`).join('')}</select>
+    <input type="date" id="fFrom"><input type="date" id="fTo">
+    <select id="fGroup"><option value="">بلا تجميع</option><option value="category">تجميع بحسب النوع</option>
+    <option value="person">تجميع بحسب الاسم</option><option value="wallet">تجميع بحسب المحفظة</option>
+    <option value="day">تجميع بحسب اليوم</option><option value="month">تجميع بحسب الشهر</option></select>
+    <select id="fView"><option value="list">قائمة</option><option value="calendar" ${logView==='calendar'?'selected':''}>تقويم</option></select>
+  </div>
+  <label><input type="checkbox" id="fExternal" style="width:auto"> على حساب الغير فقط</label>
+  <button class="btn" onclick="runSearch()">بحث وفلترة</button>
+  <p></p><div class="inline">
+    <button class="btn2" onclick="logTrash=!logTrash;runSearch()">${logTrash?'العودة للسجل':'سلة المحذوفات'}</button>
+    <button class="btn2" onclick="bulkAction('delete')">حذف المحدد</button>
+    ${logTrash?'<button class="btn2" onclick="bulkAction(\'restore\')">استعادة المحدد</button>':''}
+  </div>
+  ${logGroups?`<h2>التجميع</h2>${logGroups.map(g=>`<div class="row"><span>${esc(groupLabel(g.key))} <span class="muted">×${g.count}</span></span>
+    <span>مصروفات ${money(g.expenses)} · دخل ${money(g.income)}</span></div>`).join('')}`:''}
+  <div id="logRows">${logView==='calendar' ? calendarHtml(entries)
+    : entries.map(e=>`<label style="display:block"><input type="checkbox" class="bulkPick" value="${e.id}" style="width:auto"> ${''}</label>`+entryRow(e,true)
+      +(logTrash?`<div class="inline"><button class="btn2" onclick="restoreEntry('${e.id}')">استعادة</button>
+        <button class="btn-danger" onclick="permanentDelete('${e.id}')">حذف نهائي</button></div>`:'')).join('')
+      || '<p class="muted">لا قيود مطابقة.</p>'}</div></section>`;
 }
-function filterLog(q){
-  q = q.trim();
-  const rows = D.entries.filter(e=>!q || (e.item||'').includes(q) || (e.category||'').includes(q) || (e.source||'').includes(q));
-  $('#logRows').innerHTML = rows.map(e=>entryRow(e,true)).join('') || '<p class="muted">لا نتائج.</p>';
+function groupLabel(k){ return personName(k) || walletName(k) || k; }
+function calendarHtml(entries){
+  const [y,m] = month.split('-').map(Number);
+  const dim = new Date(Date.UTC(y,m,0)).getUTCDate();
+  const first = new Date(Date.UTC(y,m-1,1)).getUTCDay();
+  let cells = Array(first).fill('<div></div>');
+  for (let d=1; d<=dim; d++){
+    const date = `${month}-${String(d).padStart(2,'0')}`;
+    const day = entries.filter(e=>e.date===date);
+    const exp = day.filter(e=>e.type==='expense').reduce((a,e)=>a+Number(e.base_amount_minor),0);
+    cells.push(`<div><b>${d}</b>${exp?money(exp):''}${day.length?`<br><span class="muted">${day.length} قيد</span>`:''}</div>`);
+  }
+  return `<div class="cal">${cells.join('')}</div>`;
 }
+async function runSearch(){
+  logView = $('#fView') ? $('#fView').value : 'list';
+  try{
+    const r = await api('/search','POST',{q:$('#search').value, type:$('#fType').value||undefined,
+      category:$('#fCat').value||undefined, personId:$('#fPerson').value||undefined,
+      walletId:$('#fWallet').value||undefined, from:$('#fFrom').value||undefined,
+      to:$('#fTo').value||undefined, externalOnly:$('#fExternal').checked,
+      groupBy:$('#fGroup').value||undefined, trash:logTrash});
+    logEntries = r.entries; logGroups = r.groups; renderLog();
+  }catch(e){ toast(e.message); }
+}
+async function bulkAction(action){
+  const ids = [...document.querySelectorAll('.bulkPick:checked')].map(x=>x.value);
+  if (!ids.length) return toast('حدد قيودًا أولًا');
+  if (!confirm('تنفيذ على ' + ids.length + ' قيدًا؟')) return;
+  try{ const r = await api('/entries/bulk','POST',{ids,action});
+    toast('تم على ' + r.count + ' قيدًا'); logEntries=null; await load(); }
+  catch(e){ toast(e.message); }
+}
+async function duplicateEntry(id){ try{ await api('/entries/'+id+'/duplicate','POST',{});
+  toast('نُسخ القيد بتاريخ اليوم'); await load(); }catch(e){ toast(e.message); } }
+async function restoreEntry(id){ try{ await api('/entries/'+id+'/restore','POST',{});
+  toast('استُعيد القيد'); logEntries=null; await load(); }catch(e){ toast(e.message); } }
+async function permanentDelete(id){ if(!confirm('حذف نهائي لا رجعة فيه؟')) return;
+  try{ await api('/entries/'+id+'/permanent','DELETE'); logEntries=null; await load(); }
+  catch(e){ toast(e.message); } }
 let addType = 'expense', prefill = {};
 function renderAdd(){
   const prefs = D.prefs || {};
   $('#app').innerHTML = `<h1>إضافة قيد</h1><section class="card">
   <div class="seg"><button class="${addType==='expense'?'on':''}" onclick="addType='expense';renderAdd()">مصروف</button>
   <button class="${addType==='income'?'on':''}" onclick="addType='income';renderAdd()">دخل</button></div>
-  <label>المبلغ (${esc(D.household.base_currency)})</label>
+  <label>المبلغ</label>
   <input id="fAmount" inputmode="decimal" value="${esc(prefill.amount||'')}">
+  <div class="grid2"><div><label>العملة</label><select id="fCurrency" onchange="fillFx()">
+    ${Object.keys(EXP).map(cur=>`<option ${cur===D.household.base_currency?'selected':''}>${cur}</option>`).join('')}</select></div>
+  <div><label>سعر الصرف إلى ${esc(D.household.base_currency)}</label>
+    <input id="fFx" inputmode="decimal" placeholder="لغير عملة الأساس"></div></div>
   ${addType==='expense'?`<label>النوع</label><select id="fCategory">${D.categories.map(c=>
     `<option ${prefill.category===c.name?'selected':''}>${esc(c.name)}</option>`).join('')}</select>
   <label>البند</label><input id="fItem" value="${esc(prefill.item||'')}">
@@ -185,6 +287,7 @@ function renderAdd(){
 async function saveEntry(){
   const external = addType==='expense' && $('#fExternal') && $('#fExternal').checked;
   const body = {type:addType, amount:$('#fAmount').value, date:$('#fDate').value,
+    currency:$('#fCurrency').value, fxRate:$('#fFx').value?Number($('#fFx').value):undefined,
     walletId: external?null:$('#fWallet').value, personId:$('#fPerson').value||null,
     externalPayer:external, userName: external?$('#fPayer').value:'',
     notes:$('#fNotes').value, clientId:'web:'+Date.now()+':'+Math.random().toString(36).slice(2)};
@@ -246,6 +349,11 @@ function renderSettings(){
       .map(([v,n])=>`<option value="${v}" ${(a.theme||'emerald')===v?'selected':''}>${n}</option>`).join('')}</select>
     <label>الوضع</label><select id="modeSel"><option value="light" ${a.mode!=='dark'?'selected':''}>فاتح</option>
     <option value="dark" ${a.mode==='dark'?'selected':''}>داكن</option></select>
+    <label>الكثافة</label><select id="densitySel"><option value="normal">عادية</option>
+    <option value="compact" ${a.density==='compact'?'selected':''}>مضغوطة</option></select>
+    <label>حجم الخط</label><select id="scaleSel"><option value="normal">عادي</option>
+    <option value="large" ${a.scale==='large'?'selected':''}>كبير</option></select>
+    <label><input type="checkbox" id="hijriChk" style="width:auto" ${a.hijri?'checked':''}> إظهار التاريخ الهجري</label>
     <button class="btn" onclick="saveAppearance()">تطبيق المظهر</button></section>
   <section class="card"><h2>إسنادي الافتراضي وتقسيمتي</h2>
     <label>الاسم الافتراضي</label><select id="prefPerson"><option value="">—</option>${D.people.map(p=>
@@ -283,10 +391,14 @@ function renderSettings(){
     <div class="row"><span>الاسم</span><b>${esc(D.household.name)}</b></div>
     <div class="row"><span>عملة الأساس</span><b>${esc(D.household.base_currency)}</b></div>
     <div class="row"><span>تقسيمة الأسرة</span><b>${(D.household.split||[]).join('/')}</b></div>
-    <div class="row"><span>دورك</span><b>${D.role==='owner'?'مالك':'عضو'}</b></div></section>`;
+    <div class="row"><span>دورك</span><b>${D.role==='owner'?'مالك':'عضو'}</b></div></section>`
+  + extraSettingsHtml();
+  loadMembers();
 }
 function saveAppearance(){
-  localStorage.setItem('masrofati-appearance', JSON.stringify({theme:$('#themeSel').value, mode:$('#modeSel').value}));
+  localStorage.setItem('masrofati-appearance', JSON.stringify({theme:$('#themeSel').value,
+    mode:$('#modeSel').value, density:$('#densitySel').value, scale:$('#scaleSel').value,
+    hijri:$('#hijriChk').checked}));
   applyAppearance(); toast('طُبق المظهر');
 }
 async function savePrefs(){
@@ -304,11 +416,232 @@ async function addRecurring(){ try{ await api('/recurring','POST',{item:$('#recI
 async function deleteRecurring(id){ try{ await api('/recurring/'+id,'DELETE'); await load(); }catch(e){ toast(e.message); } }
 document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>{screen=b.dataset.screen;render();});
 $('#fab').onclick=()=>{screen='add';render();};
-if (!initData) {
+
+function fillFx(){
+  const cur = $('#fCurrency').value;
+  const rate = (D.rates||[]).find(r=>r.currency===cur);
+  $('#fFx').value = cur===D.household.base_currency ? '' : (rate ? rate.rate : '');
+}
+let analysisYear = String(new Date().getFullYear()), analysisData = null;
+async function renderAnalysis(){
+  if (!analysisData || analysisData.year !== analysisYear) {
+    $('#app').innerHTML = '<p class="muted">جارٍ حساب التحليل…</p>';
+    try{ analysisData = await api('/analysis','POST',{year:analysisYear}); }
+    catch(e){ $('#app').innerHTML = `<section class="card">${esc(e.message)}</section>`; return; }
+  }
+  const a = analysisData, max = Math.max(1, ...a.months.map(m=>Math.max(m.income,m.expenses)));
+  const bar = (title, rows, label) => `<section class="card"><h2>${title}</h2>${rows.length?rows.map(g=>{
+    const mx = Math.max(1,...rows.map(x=>x.expenses));
+    return `<div class="row"><span>${esc(label(g.key))} <span class="muted">×${g.count}</span></span>
+      <b>${money(g.expenses)}</b></div><div class="bar"><i style="width:${g.expenses/mx*100}%"></i></div>`;
+  }).join(''):'<p class="muted">لا بيانات.</p>'}</section>`;
+  $('#app').innerHTML = `<h1>التحليل</h1>
+  <section class="card"><div class="inline"><input id="yearPick" inputmode="numeric" value="${analysisYear}">
+  <button class="btn2" onclick="analysisYear=document.getElementById('yearPick').value;analysisData=null;renderAnalysis()">عرض السنة</button></div>
+  <div class="cols"><div><span class="small">دخل السنة</span><b>${money(a.summary.income)}</b></div>
+  <div><span class="small">مصروفات السنة</span><b>${money(a.summary.expenses)}</b></div>
+  <div><span class="small">الفائض</span><b>${money(a.summary.surplus)}</b></div></div>
+  <h2 style="margin-top:14px">المصروفات شهرًا بشهر</h2>
+  <div class="chart">${a.months.map(m=>`<i title="${m.month}" style="height:${Math.max(2,m.expenses/max*100)}%"></i>`).join('')}</div>
+  <div class="chart-labels">${a.months.map(m=>`<span>${Number(m.month.slice(5))}</span>`).join('')}</div>
+  ${a.months.map(m=>`<div class="row"><span>${m.month}</span><span>دخل ${money(m.income)} · مصروفات ${money(m.expenses)} · فائض ${money(m.surplus)}</span></div>`).join('')}
+  </section>
+  ${bar('بحسب النوع', a.byCategory, k=>k)}
+  ${bar('بحسب الاسم', a.byPerson, k=>personName(k)||k)}
+  ${bar('بحسب المحفظة', a.byWallet, k=>walletName(k)||k)}`;
+}
+async function renderNotifications(){
+  $('#app').innerHTML = '<p class="muted">جارٍ تحميل الإشعارات…</p>';
+  try{
+    const r = await api('/notifications','GET');
+    $('#app').innerHTML = `<h1>مركز الإشعارات</h1><section class="card">
+    ${r.notifications.map(n=>`<div class="row"><div><b>${esc(n.title)}</b>
+      <div class="muted">${esc(n.body||'')}</div><div class="muted">${esc(String(n.created_at).slice(0,16).replace('T',' '))}</div></div>
+      ${n.is_read?'':'<span class="badge">جديد</span>'}</div>`).join('')||'<p class="muted">لا إشعارات بعد.</p>'}
+    <button class="btn" onclick="markAllRead()">تعليم الكل مقروءًا</button></section>`;
+  }catch(e){ toast(e.message); }
+}
+async function markAllRead(){ try{ await api('/notifications/read','POST',{});
+  D.notificationsUnread=0; $('#bellBadge').innerHTML=''; renderNotifications(); }catch(e){ toast(e.message); } }
+function extraSettingsHtml(){
+  const st = (D.prefs && D.prefs.settings) || {};
+  const chk = (id,label,on) => `<label><input type="checkbox" id="${id}" style="width:auto" ${on?'checked':''}> ${label}</label><br>`;
+  return `
+  <details class="card"><summary>التحويل بين المحافظ</summary>
+    ${(D.transfers||[]).map(t=>`<div class="row"><span>${esc(walletName(t.from_wallet_id))} ← ${esc(walletName(t.to_wallet_id))}
+      <span class="muted">${esc(t.date)}</span></span><span>${money(t.amount_minor)}
+      <button class="btn2" onclick="deleteTransfer('${t.id}')">حذف</button></span></div>`).join('')||'<p class="muted">لا تحويلات بعد.</p>'}
+    <label>من محفظة</label><select id="trFrom">${D.wallets.map(w=>`<option value="${w.id}">${esc(w.name)}</option>`).join('')}</select>
+    <label>إلى محفظة</label><select id="trTo">${D.wallets.map(w=>`<option value="${w.id}">${esc(w.name)}</option>`).join('')}</select>
+    <label>المبلغ بعملة الأساس</label><input id="trAmount" inputmode="decimal">
+    <button class="btn" onclick="addTransfer()">تنفيذ التحويل</button></details>
+  <details class="card"><summary>أسعار الصرف</summary>
+    ${(D.rates||[]).map(r=>`<div class="row"><span>${esc(r.currency)}</span><span>${r.rate} <span class="muted">${esc(r.source||'')}</span></span></div>`).join('')||'<p class="muted">لا أسعار محفوظة بعد.</p>'}
+    <div class="grid2"><select id="rateCur">${Object.keys(EXP).map(cur=>`<option>${cur}</option>`).join('')}</select>
+    <input id="rateVal" inputmode="decimal" placeholder="السعر إلى عملة الأساس"></div>
+    <div class="inline"><button class="btn2" onclick="saveRate()">حفظ يدوي</button>
+    <button class="btn2" onclick="refreshRates()">تحديث تلقائي</button></div></details>
+  <details class="card"><summary>النسخ الاحتياطي والتصدير والاستيراد</summary>
+    <div class="inline"><button class="btn2" onclick="downloadExport('csv')">تصدير CSV</button>
+    <button class="btn2" onclick="downloadExport('json')">نسخة احتياطية JSON</button></div>
+    <p class="muted">الاستيراد من CSV بعناوين: date,type,category,item,source,amount,currency,fx_rate,person,wallet,external_payer,notes
+    — اسم المحفظة يجب أن يطابق محفظة موجودة.</p>
+    <input type="file" id="importFile" accept=".csv,text/csv">
+    <button class="btn" onclick="importCsv()">استيراد القيود</button></details>
+  <details class="card"><summary>الدعوات والأعضاء والصلاحيات</summary>
+    <div id="membersBox"><p class="muted">جارٍ تحميل الأعضاء…</p></div>
+    ${D.role==='owner'?`<label>دور المدعو</label><select id="inviteRole"><option value="member">عضو</option>
+      <option value="viewer">مشاهد فقط</option></select>
+    <label>صلاحية الرابط بالأيام</label><input id="inviteDays" inputmode="numeric" value="7">
+    <button class="btn" onclick="createInvite()">إنشاء رابط دعوة</button>
+    <div id="inviteOut"></div>`:'<p class="muted">إنشاء الدعوات للمالك فقط.</p>'}
+    ${(D.memberships||[]).length>1?`<label>التبديل بين أسرك</label>
+      <select id="householdSwitch" onchange="switchHousehold(this.value)">
+      ${D.memberships.map(m=>`<option value="${m.household_id}" ${m.household_id===D.household.id?'selected':''}>${esc(m.householdName)}</option>`).join('')}</select>`:''}
+  </details>
+  <details class="card"><summary>الأنواع ومجموعاتها</summary>
+    ${D.categories.map(c=>`<div class="row"><span>${esc(c.name)}</span><span class="muted">${esc(c.grp)}
+      <button class="btn2" onclick="deleteCategory('${c.id}')">حذف</button></span></div>`).join('')}
+    <div class="grid2"><input id="newCat" placeholder="نوع جديد">
+    <select id="newCatGrp"><option>احتياجات</option><option selected>رغبات</option><option>ادخار</option></select></div>
+    <button class="btn" onclick="addCategory()">إضافة نوع</button></details>
+  <details class="card"><summary>الإشعارات والملخصات</summary>
+    ${chk('stMorning','ملخص صباحي',st.morningEnabled)}
+    <label>ساعة الصباح</label><input id="stMorningHour" inputmode="numeric" value="${st.morningHour??8}">
+    ${chk('stEvening','ملخص مسائي',st.eveningEnabled)}
+    <label>ساعة المساء</label><input id="stEveningHour" inputmode="numeric" value="${st.eveningHour??21}">
+    ${chk('stWeekly','تقرير أسبوعي (الجمعة)',st.weeklyEnabled)}
+    ${chk('stBackup','نسخة شهرية CSV من البوت',st.monthlyBackup)}
+    <button class="btn" onclick="saveNotifySettings()">حفظ</button>
+    <p class="muted">تنبيهات الميزانيات عند 80% و100% وتذكير المتكرر المستحق تصلك في مركز الإشعارات وتيليجرام.</p></details>
+  <details class="card"><summary>سجل النشاط</summary><div id="activityBox">
+    <button class="btn2" onclick="loadActivity()">عرض آخر النشاط</button></div></details>
+  <details class="card"><summary>المساعدة — أسئلة شائعة</summary>
+    <p><b>كيف أضيف قيدًا بسرعة؟</b> من زر + أو شرائح الأكثر استخدامًا، أو أرسل للبوت «50 قهوة».</p>
+    <p><b>لماذا المحفظة إلزامية؟</b> لتبقى أرصدة المحافظ صحيحة؛ الاستثناء «على حساب الغير» باسم الدافع.</p>
+    <p><b>المتكرر؟</b> لا يُخصم تلقائيًا؛ عند الاستحقاق يظهر في «يحتاج انتباهًا» بزرّي تأكيد الدفع وتخطي الشهر.</p>
+    <p><b>توازن الأنواع؟</b> أرقامه من تقسيمتك أنت في الإعدادات، لا تقسيمة الأسرة.</p>
+    <p><b>الدخول من المتصفح؟</b> أرسل /login للبوت وأدخل الرمز في صفحة الدخول، أو ودجت تيليجرام إن فعّله المالك.</p>
+    <p><b>الدعوة؟</b> المالك ينشئ رابطًا من الإعدادات؛ المدعو عضو أو مشاهد فقط، والعزل بين الأسر صارم.</p>
+    <p><b>التصدير؟</b> CSV للقيود وJSON نسخة كاملة من الإعدادات، واستيراد CSV بنفس العناوين.</p>
+    <p class="muted">آخر تحديث للمساعدة: المرحلة الثانية — تحليل وتحويل وصرف ودعوات وإشعارات ودخول متصفح.</p></details>`;
+}
+async function addTransfer(){ try{ await api('/transfers','POST',{fromWalletId:$('#trFrom').value,
+  toWalletId:$('#trTo').value, amount:$('#trAmount').value}); toast('تم التحويل'); await load(); }
+  catch(e){ toast(e.message); } }
+async function deleteTransfer(id){ try{ await api('/transfers/'+id,'DELETE'); await load(); }catch(e){ toast(e.message); } }
+async function saveRate(){ try{ await api('/rates','PUT',{currency:$('#rateCur').value,
+  rate:Number($('#rateVal').value)}); toast('حُفظ السعر'); await load(); }catch(e){ toast(e.message); } }
+async function refreshRates(){ try{ const r=await api('/rates/refresh','POST',{});
+  toast('حُدثت ' + r.rates.length + ' عملة'); await load(); }catch(e){ toast(e.message); } }
+async function downloadExport(format){
+  try{ const r = await api('/export','POST',{format});
+    const blob = new Blob([r.content], {type:'text/plain;charset=utf-8'});
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+    a.download = r.filename; a.click(); URL.revokeObjectURL(a.href);
+  }catch(e){ toast(e.message); }
+}
+async function importCsv(){
+  const f = $('#importFile').files[0];
+  if (!f) return toast('اختر ملف CSV أولًا');
+  try{ const r = await api('/import','POST',{csv: await f.text()});
+    toast('استُورد ' + r.imported + ' قيدًا' + (r.errors.length ? ' — أخطاء: ' + r.errors[0] : ''));
+    await load(); }catch(e){ toast(e.message); }
+}
+async function createInvite(){
+  try{ const r = await api('/invites','POST',{role:$('#inviteRole').value,
+      days:Number($('#inviteDays').value)});
+    $('#inviteOut').innerHTML = `<p class="small">رابط تيليجرام:<br><b>${esc(r.telegramLink)}</b></p>
+      <p class="small">رابط المتصفح:<br><b>${esc(r.browserLink)}</b></p>`;
+  }catch(e){ toast(e.message); }
+}
+async function loadMembers(){
+  const box = $('#membersBox'); if (!box) return;
+  try{ const r = await api('/members','GET');
+    box.innerHTML = r.members.map(m=>`<div class="row"><span>${esc(m.name||m.telegram_id)}
+      <span class="muted">${m.role==='owner'?'مالك':m.role==='viewer'?'مشاهد':'عضو'}</span></span>
+      ${D.role==='owner'&&m.role!=='owner'?`<span class="inline">
+        <button class="btn2" onclick="setMemberRole(${m.telegram_id},'${m.role==='viewer'?'member':'viewer'}')">${m.role==='viewer'?'جعله عضوًا':'جعله مشاهدًا'}</button>
+        <button class="btn2" onclick="transferOwner(${m.telegram_id})">نقل الملكية</button>
+        <button class="btn-danger" onclick="removeMember(${m.telegram_id})">إزالة</button></span>`:''}</div>`).join('');
+  }catch(e){ box.innerHTML = '<p class="muted">' + esc(e.message) + '</p>'; }
+}
+async function setMemberRole(id, role){ try{ await api('/members/'+id,'PATCH',{role}); loadMembers(); }
+  catch(e){ toast(e.message); } }
+async function removeMember(id){ if(!confirm('إزالة هذا العضو من الأسرة؟')) return;
+  try{ await api('/members/'+id,'DELETE'); loadMembers(); }catch(e){ toast(e.message); } }
+async function transferOwner(id){ if(!confirm('نقل ملكية الأسرة إليه؟ تصبح عضوًا.')) return;
+  try{ await api('/household/transfer-owner','POST',{telegramId:id}); await load(); }
+  catch(e){ toast(e.message); } }
+function switchHousehold(id){ householdId=id; localStorage.setItem('masrofati-household',id);
+  logEntries=null; analysisData=null; load(); }
+async function addCategory(){ try{ await api('/categories','POST',{name:$('#newCat').value,
+  grp:$('#newCatGrp').value}); await load(); }catch(e){ toast(e.message); } }
+async function deleteCategory(id){ try{ await api('/categories/'+id,'DELETE'); await load(); }
+  catch(e){ toast(e.message); } }
+async function saveNotifySettings(){
+  try{ await api('/prefs/settings','PUT',{settings:{
+    morningEnabled:$('#stMorning').checked, morningHour:Number($('#stMorningHour').value),
+    eveningEnabled:$('#stEvening').checked, eveningHour:Number($('#stEveningHour').value),
+    weeklyEnabled:$('#stWeekly').checked, monthlyBackup:$('#stBackup').checked}});
+    toast('حُفظت الإعدادات'); }catch(e){ toast(e.message); }
+}
+async function loadActivity(){
+  try{ const r = await api('/activity','GET');
+    $('#activityBox').innerHTML = r.activity.map(a=>`<div class="row"><span>${esc(a.action)}
+      <span class="muted">${esc(a.name||'')}</span></span>
+      <span class="muted">${esc(String(a.created_at).slice(0,16).replace('T',' '))}</span></div>`).join('')
+      || '<p class="muted">لا نشاط بعد.</p>';
+  }catch(e){ toast(e.message); }
+}
+function maybeTour(){
+  if (localStorage.getItem('masrofati-tour-done')) return;
+  $('#tour').innerHTML = `<section class="attn"><h2>جولة سريعة</h2>
+  <p>الرئيسة لتركيز اليوم وتوازن الأنواع، السجل للبحث والفلترة والتقويم، التحليل للسنة كلها،
+  والإعدادات للمحافظ والدعوات والتصدير والمساعدة. الإضافة السريعة من البوت: «50 قهوة».</p>
+  <button class="btn" onclick="localStorage.setItem('masrofati-tour-done','1');document.getElementById('tour').innerHTML=''">فهمت، ابدأ</button></section>`;
+}
+function renderLogin(){
+  $('#nav').classList.add('hidden'); $('#fab').classList.add('hidden');
   $('#app').innerHTML = `<section class="hero"><h1>مصروفاتي</h1>
-    <p>افتح التطبيق من تليجرام: هذا التطبيق يعمل داخل تليجرام فقط، من زر القائمة في بوت @MyMasrofatBot.</p></section>`;
+    <p>سجل دخولك من المتصفح برمز من البوت، أو افتح التطبيق من زر القائمة في @MyMasrofatBot.</p></section>
+  <section class="card"><h2>رمز من البوت</h2>
+    <p class="muted">أرسل /login إلى @MyMasrofatBot ثم أدخل الرمز هنا (صالح 10 دقائق).</p>
+    <input id="loginCode" inputmode="numeric" placeholder="رمز من 8 أرقام">
+    <button class="btn" onclick="codeLogin()">دخول</button>
+    <div id="tgWidget" style="margin-top:14px"></div></section>`;
+  const sc = document.createElement('script');
+  sc.src = 'https://telegram.org/js/telegram-widget.js?22';
+  sc.setAttribute('data-telegram-login', 'MyMasrofatBot');
+  sc.setAttribute('data-size', 'large');
+  sc.setAttribute('data-onauth', 'onTelegramAuth(user)');
+  sc.setAttribute('data-request-access', 'write');
+  $('#tgWidget').appendChild(sc);
+}
+async function onTelegramAuth(user){
+  try{ const r = await fetch('/api/auth/telegram-login', {method:'POST',
+      headers:{'Content-Type':'application/json'}, body:JSON.stringify(user)}).then(x=>x.json());
+    if (!r.ok) throw new Error(r.message||'فشل الدخول');
+    sessionToken = r.session; localStorage.setItem('masrofati-session', sessionToken);
+    await load();
+  }catch(e){ toast(e.message); }
+}
+async function codeLogin(){
+  try{ const r = await fetch('/api/auth/code-login', {method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({code:$('#loginCode').value})}).then(x=>x.json());
+    if (!r.ok) throw new Error(r.message||'فشل الدخول');
+    sessionToken = r.session; localStorage.setItem('masrofati-session', sessionToken);
+    await load();
+  }catch(e){ toast(e.message); }
+}
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(()=>{});
+
+if (!initData && !sessionToken) {
+  renderLogin();
 } else {
-  load().catch(e=>{ $('#app').innerHTML = `<section class="card"><h2>تعذر التحميل</h2><p class="muted">${esc(e.message)}</p></section>`; });
+  load().catch(e=>{ if (!initData) { sessionToken=''; localStorage.removeItem('masrofati-session'); renderLogin(); }
+    else $('#app').innerHTML = `<section class="card"><h2>تعذر التحميل</h2><p class="muted">${esc(e.message)}</p></section>`; });
 }
 </script>
 </body>

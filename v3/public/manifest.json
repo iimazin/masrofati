@@ -1,0 +1,13 @@
+{
+  "name": "مصروفاتي",
+  "short_name": "مصروفاتي",
+  "start_url": "/",
+  "display": "standalone",
+  "dir": "rtl",
+  "lang": "ar",
+  "background_color": "#EEF7F3",
+  "theme_color": "#093828",
+  "icons": [
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

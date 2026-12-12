@@ -1,1 +1,1 @@
-{"rewrites":[{"destination":"/api/index.js","source":"/api/(.*)"},{"destination":"/public/index.html","source":"/(.*)"}]}
+{"rewrites":[{"destination":"/api/index.js","source":"/api/(.*)"},{"destination":"/public/sw.js","source":"/sw.js"},{"destination":"/public/manifest.json","source":"/manifest.json"},{"destination":"/public/icon.svg","source":"/icon.svg"},{"destination":"/public/index.html","source":"/(.*)"}]}

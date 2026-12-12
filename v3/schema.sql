@@ -86,3 +86,39 @@ create table if not exists audit_log (
   household_id uuid, telegram_id bigint, action text, ref text,
   amount_minor bigint, created_at timestamptz default now()
 );
+create table if not exists transfers (
+  id uuid primary key default gen_random_uuid(),
+  household_id uuid not null references households(id) on delete cascade,
+  from_wallet_id uuid not null references wallets(id),
+  to_wallet_id uuid not null references wallets(id),
+  amount_minor bigint not null, date date not null default current_date,
+  notes text, created_by bigint, created_at timestamptz default now()
+);
+create table if not exists rates (
+  household_id uuid not null references households(id) on delete cascade,
+  currency text not null, rate numeric not null,
+  source text default 'manual', updated_at timestamptz default now(),
+  primary key (household_id, currency)
+);
+create table if not exists notifications (
+  id uuid primary key default gen_random_uuid(),
+  household_id uuid not null references households(id) on delete cascade,
+  telegram_id bigint not null, kind text not null, title text not null, body text,
+  ref text, is_read boolean default false, created_at timestamptz default now()
+);
+create index if not exists notifications_user on notifications (telegram_id, is_read, created_at desc);
+create table if not exists alert_log (
+  household_id uuid not null references households(id) on delete cascade,
+  kind text not null, ref text not null, period text not null,
+  sent_at timestamptz default now(),
+  primary key (household_id, kind, ref, period)
+);
+alter table invites add column if not exists created_at timestamptz default now();
+alter table invites add column if not exists created_by bigint;
+alter table invites add column if not exists revoked boolean default false;
+alter table user_prefs add column if not exists settings jsonb default '{}'::jsonb;
+alter table users add column if not exists login_code_hash text;
+alter table users add column if not exists login_code_expires timestamptz;
+alter table entries add column if not exists tags text[] default '{}';
+alter table members drop constraint if exists members_role_check;
+alter table members add constraint members_role_check check (role in ('owner','member','viewer'));

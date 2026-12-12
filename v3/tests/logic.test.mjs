@@ -119,3 +119,54 @@ t('parseQuickAdd', () => {
 });
 
 console.log(`\n${passed} tests passed`);
+
+// المرحلة الثانية
+import { verifyTelegramLogin, makeSession, verifySession, budgetAlertLevel,
+  groupEntries, analysisByMonth, parseCsv, csvEscape, cairoParts } from '../api/index.js';
+t('telegram login widget verify', () => {
+  const data = { id: 7, first_name: 'M', auth_date: String(Math.floor(Date.now()/1000)) };
+  const check = Object.entries(data).sort(([a],[b])=>a<b?-1:1).map(([k,v])=>`${k}=${v}`).join('\n');
+  const secret = crypto.createHash('sha256').update('tok').digest();
+  data.hash = crypto.createHmac('sha256', secret).update(check).digest('hex');
+  assert.equal(verifyTelegramLogin(data, 'tok').id, 7);
+  assert.equal(verifyTelegramLogin(data, 'wrong'), null);
+});
+t('session roundtrip and tamper', () => {
+  const tok = makeSession({ id: 7, first_name: 'M' }, 'tok');
+  assert.equal(verifySession(tok, 'tok').id, 7);
+  assert.equal(verifySession(tok + 'x', 'tok'), null);
+  assert.equal(verifySession(tok, 'wrong'), null);
+});
+t('budget alert levels', () => {
+  assert.equal(budgetAlertLevel(500, 1000), 0);
+  assert.equal(budgetAlertLevel(800, 1000), 80);
+  assert.equal(budgetAlertLevel(1200, 1000), 100);
+  assert.equal(budgetAlertLevel(10, 0), 0);
+});
+t('groupEntries by category', () => {
+  const g = groupEntries([
+    { type:'expense', category:'طعام', base_amount_minor:100, date:'2026-12-01' },
+    { type:'expense', category:'طعام', base_amount_minor:50, date:'2026-12-02' },
+    { type:'income', category:null, base_amount_minor:900, date:'2026-12-02' }
+  ], 'category');
+  assert.equal(g[0].key, 'طعام'); assert.equal(g[0].expenses, 150); assert.equal(g[0].count, 2);
+});
+t('analysisByMonth', () => {
+  const m = analysisByMonth([
+    { type:'income', base_amount_minor:1000, date:'2026-01-05' },
+    { type:'expense', base_amount_minor:400, date:'2026-01-06' },
+    { type:'expense', base_amount_minor:100, date:'2026-12-06' }
+  ], '2026');
+  assert.equal(m.length, 12); assert.equal(m[0].surplus, 600); assert.equal(m[11].expenses, 100);
+});
+t('parseCsv quoted and bom', () => {
+  const rows = parseCsv('\uFEFFdate,item,amount\n2026-12-01,"قهوة, كبيرة",50\n2026-12-02,غداء,25');
+  assert.equal(rows.length, 2); assert.equal(rows[0].item, 'قهوة, كبيرة');
+  assert.equal(csvEscape('a"b'), '"a""b"');
+});
+t('cairoParts shape', () => {
+  const p = cairoParts(new Date('2026-12-12T10:00:00Z'));
+  assert.equal(p.date, '2026-12-12'); assert.equal(p.month, '2026-12');
+  assert.ok(p.hour >= 11 && p.hour <= 13);
+});
+console.log(`phase2 total ${passed} tests passed`);
