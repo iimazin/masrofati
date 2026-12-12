@@ -75,13 +75,14 @@ details.card[open] summary{margin-bottom:10px}
 .chart-labels{display:flex;gap:4px}.chart-labels span{flex:1;text-align:center;font-size:10px;color:var(--muted)}
 .money{unicode-bidi:isolate;white-space:nowrap}
 .badge{background:var(--danger);color:#fff;border-radius:99px;padding:0 6px;font-size:11px}
-.topbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.topbar{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px}
+.brand{font-size:20px;font-weight:800;line-height:1.2}.brand .household{display:block;font-size:12px;font-weight:600;color:var(--muted)}
 body[data-density=compact]{font-size:14px}body[data-density=compact] .card{padding:10px}
 body[data-scale=large]{font-size:18px}
 </style>
 </head>
 <body>
-<div class="topbar"><span id="hijriDate" class="muted"></span>
+<div class="topbar" id="topbar"><div class="brand">مصروفاتي<span class="household" id="brandHousehold"></span></div><span id="hijriDate" class="muted"></span>
 <button class="btn2" id="bellBtn" onclick="screen='notifications';render()">الإشعارات <span id="bellBadge"></span></button></div>
 <div id="app"><p class="muted">جارٍ التحميل…</p></div>
 <div id="tour"></div>
@@ -207,6 +208,7 @@ async function load(){ D = await api('/bootstrap','POST',{month});
     applyAppearance();
   }
   householdId = D.household.id; localStorage.setItem('masrofati-household', householdId);
+  $('#brandHousehold').textContent = D.household.name || '';
   $('#bellBadge').innerHTML = D.notificationsUnread ? `<span class="badge">${D.notificationsUnread}</span>` : '';
   render(); maybeTour(); }
 function applyAppearance(){
@@ -231,6 +233,7 @@ function entryRow(e, editBtn){
     <button class="btn2" onclick="duplicateEntry('${e.id}')">نسخ</button></div>`:''}</div></div>`;
 }
 function render(){
+  $('#topbar').classList.remove('hidden');
   $('#nav').classList.remove('hidden'); $('#fab').classList.remove('hidden');
   document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.screen===screen));
   ({home:renderHome, log:renderLog, add:renderAdd, settings:renderSettings,
@@ -253,7 +256,6 @@ function renderHome(){
   const goal = D.household.savings_target_minor;
   const saved = (s.balance.find(b=>b.group==='ادخار')||{}).amount||0;
   $('#app').innerHTML = `
-  <h1>${esc(D.household.name)}</h1>
   <section class="hero"><div class="small">فائض ${esc(month)}</div><div class="big">${money(s.surplus)}</div>
     <div class="cols"><div><span class="small">الدخل</span><b>${money(s.income)}</b></div>
     <div><span class="small">المصروفات</span><b>${money(s.expenses)}</b></div>
@@ -793,6 +795,7 @@ function maybeTour(){
   <button class="btn" onclick="localStorage.setItem('masrofati-tour-done','1');document.getElementById('tour').innerHTML=''">فهمت، ابدأ</button></section>`;
 }
 function renderLogin(){
+  $('#topbar').classList.add('hidden');
   $('#nav').classList.add('hidden'); $('#fab').classList.add('hidden');
   $('#app').innerHTML = `<section class="hero"><h1>مصروفاتي</h1>
     <p>سجل دخولك من المتصفح برمز من البوت، أو افتح التطبيق من زر القائمة في @MyMasrofatBot.</p></section>
