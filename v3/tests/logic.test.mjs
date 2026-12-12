@@ -170,3 +170,52 @@ t('cairoParts shape', () => {
   assert.ok(p.hour >= 11 && p.hour <= 13);
 });
 console.log(`phase2 total ${passed} tests passed`);
+
+// نظام الأرقام وعرض العملة (من واجهة public/index.html)
+import { readFileSync } from 'node:fs';
+const html = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
+const helperSrc = html.slice(html.indexOf('const EXP'), html.indexOf('// تطبيق نظام الأرقام'));
+const prefsStore = {};
+const makeHelpers = new Function('localStorage', 'D', helperSrc +
+  '; return {convertDigits, normalizeDigits, currencyLabel, money};');
+const helpersFor = (appearance, base='EGP') => makeHelpers(
+  { getItem: () => JSON.stringify(appearance) }, { household: { base_currency: base } });
+t('digits western default no eastern leak', () => {
+  const h = helpersFor({});
+  assert.equal(h.money(239700, 'EGP'), '2,397.00 EGP');
+  assert.equal(h.convertDigits('2026-12-12 · 89% · 50/30/20', 'western'), '2026-12-12 · 89% · 50/30/20');
+});
+t('digits eastern everywhere', () => {
+  const h = helpersFor({ digits: 'eastern' });
+  assert.equal(h.convertDigits('2026-12-12 · 89% · 50/30/20', 'eastern'), '٢٠٢٦-١٢-١٢ · ٨٩% · ٥٠/٣٠/٢٠');
+  assert.ok(!/[0-9]/.test(h.money(886300, 'EGP')));
+});
+t('normalize eastern input for server', () => {
+  const h = helpersFor({ digits: 'eastern' });
+  assert.equal(h.normalizeDigits('٥٠٫٢٥'), '50.25');
+  assert.equal(h.normalizeDigits('١٬٢٣٤'), '1234');
+});
+t('currency arabic short per currency, pound labels only for EGP', () => {
+  const h = helpersFor({ currencyDisplay: 'arabic-short' });
+  assert.equal(h.currencyLabel('EGP'), 'ج');
+  assert.equal(h.currencyLabel('SAR'), 'ر.س');
+  assert.equal(h.currencyLabel('KWD'), 'د.ك');
+  assert.equal(h.currencyLabel('USD'), '$');
+  assert.equal(h.currencyLabel('XXX'), 'XXX');
+});
+t('currency arabic name per currency', () => {
+  const h = helpersFor({ currencyDisplay: 'arabic-name' });
+  assert.equal(h.currencyLabel('EGP'), 'جنيه مصري');
+  assert.equal(h.currencyLabel('SAR'), 'ريال سعودي');
+  assert.equal(h.currencyLabel('GBP'), 'جنيه إسترليني');
+});
+t('currency custom applies to base only', () => {
+  const h = helpersFor({ currencyDisplay: 'custom', currencyCustom: 'جنيه' });
+  assert.equal(h.currencyLabel('EGP'), 'جنيه');
+  assert.equal(h.currencyLabel('SAR'), 'SAR');
+});
+t('settings controls present', () => {
+  for (const id of ['digitsSel', 'currencyDisplaySel', 'currencyCustom'])
+    assert.ok(html.includes(`id="${id}"`), id);
+});
+console.log(`digits/currency total ${passed} tests passed`);

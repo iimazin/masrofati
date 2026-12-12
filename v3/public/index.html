@@ -96,11 +96,77 @@ let D = null, screen = 'home', month = new Date().toISOString().slice(0,7);
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const EXP = {EGP:2,SAR:2,AED:2,KWD:3,QAR:2,BHD:3,OMR:3,JOD:3,USD:2,EUR:2,GBP:2,TRY:2,JPY:0};
+// اختصار واسم عربي لكل عملة على حدة؛ اختصارات الجنيه لا تطبق على غيره،
+// ومن لا اختصار عربي معروفًا له يبقى رمزه الدولي.
+const CUR_AR = {
+  EGP:{short:'ج', name:'جنيه مصري'},
+  SAR:{short:'ر.س', name:'ريال سعودي'},
+  AED:{short:'د.إ', name:'درهم إماراتي'},
+  KWD:{short:'د.ك', name:'دينار كويتي'},
+  QAR:{short:'ر.ق', name:'ريال قطري'},
+  BHD:{short:'د.ب', name:'دينار بحريني'},
+  OMR:{short:'ر.ع', name:'ريال عماني'},
+  JOD:{short:'د.أ', name:'دينار أردني'},
+  USD:{short:'$', name:'دولار أمريكي'},
+  EUR:{short:'€', name:'يورو'},
+  GBP:{short:'£', name:'جنيه إسترليني'},
+  TRY:{short:'ل.ت', name:'ليرة تركية'},
+  JPY:{short:'¥', name:'ين ياباني'}
+};
+function appearance(){ try{ return JSON.parse(localStorage.getItem('masrofati-appearance')||'{}'); }catch(e){ return {}; } }
+function digitMode(){ return appearance().digits === 'eastern' ? 'eastern' : 'western'; }
+const EASTERN = '٠١٢٣٤٥٦٧٨٩';
+function convertDigits(str, mode){
+  str = String(str ?? '');
+  return mode === 'eastern'
+    ? str.replace(/[0-9]/g, d => EASTERN[Number(d)])
+    : str.replace(/[٠-٩]/g, d => String(EASTERN.indexOf(d)));
+}
+function normalizeDigits(str){
+  return convertDigits(str, 'western').replace(/٫/g,'.').replace(/٬/g,'').replace(/,/g,'');
+}
+function currencyLabel(cur){
+  const a = appearance(), mode = a.currencyDisplay || 'code';
+  const base = (D && D.household.base_currency) || 'EGP';
+  if (mode === 'custom' && cur === base && a.currencyCustom) return a.currencyCustom;
+  const ar = CUR_AR[cur];
+  if (mode === 'arabic-short' && ar) return ar.short;
+  if (mode === 'arabic-name' && ar) return ar.name;
+  return cur;
+}
 function money(minor, cur) {
   cur = cur || (D && D.household.base_currency) || 'EGP';
   const e = EXP[cur] ?? 2;
-  return (Number(minor) / 10**e).toLocaleString('ar-EG', {minimumFractionDigits:e, maximumFractionDigits:e}) + ' ' + cur;
+  const locale = digitMode() === 'eastern' ? 'ar-EG' : 'en-US';
+  const n = (Number(minor) / 10**e).toLocaleString(locale, {minimumFractionDigits:e, maximumFractionDigits:e});
+  return convertDigits(n, digitMode()) + ' ' + currencyLabel(cur);
 }
+// تطبيق نظام الأرقام المختار على كل نص ظاهر بلا استثناء
+function applyDigits(root){
+  const mode = digitMode();
+  const walker = document.createTreeWalker(root || document.body, NodeFilter.SHOW_TEXT, {
+    acceptNode: n => (n.parentElement && /^(SCRIPT|STYLE)$/.test(n.parentElement.tagName))
+      ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT });
+  const nodes = []; while (walker.nextNode()) nodes.push(walker.currentNode);
+  for (const n of nodes){ const v = convertDigits(n.nodeValue, mode); if (v !== n.nodeValue) n.nodeValue = v; }
+  document.querySelectorAll('input,textarea').forEach(el => {
+    if (el.placeholder) el.placeholder = convertDigits(el.placeholder, mode);
+    if (!/^(date|month|file|checkbox|radio|hidden)$/.test(el.type) && el.value)
+      el.value = convertDigits(el.value, mode);
+  });
+  document.querySelectorAll('[title]').forEach(el => { el.title = convertDigits(el.title, mode); });
+}
+let digitObserver = null;
+function watchDigits(){
+  if (digitObserver) digitObserver.disconnect();
+  digitObserver = new MutationObserver(() => { digitObserver.disconnect(); applyDigits(); watchDigits(); });
+  digitObserver.observe(document.body, {childList:true, subtree:true, characterData:true});
+}
+document.addEventListener('input', e => {
+  const el = e.target;
+  if (el && /^(INPUT|TEXTAREA)$/.test(el.tagName) && !/^(date|month|file|checkbox|radio|hidden)$/.test(el.type))
+    el.value = convertDigits(el.value, digitMode());
+});
 function toast(t){ const d=document.createElement('div'); d.className='toast'; d.textContent=t; document.body.appendChild(d); setTimeout(()=>d.remove(),2600); }
 async function api(path, method='POST', body) {
   const r = await fetch('/api'+path, {method, headers:{'Content-Type':'application/json',
@@ -112,11 +178,20 @@ async function api(path, method='POST', body) {
   return j;
 }
 async function load(){ D = await api('/bootstrap','POST',{month});
+  const st = (D.prefs && D.prefs.settings) || {};
+  if (st.digits || st.currencyDisplay) {
+    const a = appearance();
+    if (st.digits) a.digits = st.digits;
+    if (st.currencyDisplay) a.currencyDisplay = st.currencyDisplay;
+    if (st.currencyCustom !== undefined) a.currencyCustom = st.currencyCustom;
+    localStorage.setItem('masrofati-appearance', JSON.stringify(a));
+    applyAppearance();
+  }
   householdId = D.household.id; localStorage.setItem('masrofati-household', householdId);
   $('#bellBadge').innerHTML = D.notificationsUnread ? `<span class="badge">${D.notificationsUnread}</span>` : '';
   render(); maybeTour(); }
 function applyAppearance(){
-  const a = JSON.parse(localStorage.getItem('masrofati-appearance') || '{}');
+  const a = appearance();
   document.documentElement.dataset.theme = a.theme || 'emerald';
   document.documentElement.dataset.mode = a.mode || 'light';
   document.body.dataset.density = a.density || 'normal';
@@ -125,7 +200,7 @@ function applyAppearance(){
   if (hd) hd.textContent = a.hijri
     ? new Intl.DateTimeFormat('ar-SA-u-ca-islamic', {day:'numeric',month:'long',year:'numeric'}).format(new Date()) : '';
 }
-applyAppearance();
+applyAppearance(); applyDigits(); watchDigits();
 function personName(id){ const p=(D.people||[]).find(x=>x.id===id); return p?p.name:''; }
 function walletName(id){ const w=(D.wallets||[]).find(x=>x.id===id); return w?w.name:''; }
 function entryRow(e, editBtn){
@@ -245,7 +320,7 @@ async function runSearch(){
 async function bulkAction(action){
   const ids = [...document.querySelectorAll('.bulkPick:checked')].map(x=>x.value);
   if (!ids.length) return toast('حدد قيودًا أولًا');
-  if (!confirm('تنفيذ على ' + ids.length + ' قيدًا؟')) return;
+  if (!confirm(convertDigits('تنفيذ على ' + ids.length + ' قيدًا؟', digitMode()))) return;
   try{ const r = await api('/entries/bulk','POST',{ids,action});
     toast('تم على ' + r.count + ' قيدًا'); logEntries=null; await load(); }
   catch(e){ toast(e.message); }
@@ -266,8 +341,8 @@ function renderAdd(){
   <label>المبلغ</label>
   <input id="fAmount" inputmode="decimal" value="${esc(prefill.amount||'')}">
   <div class="grid2"><div><label>العملة</label><select id="fCurrency" onchange="fillFx()">
-    ${Object.keys(EXP).map(cur=>`<option ${cur===D.household.base_currency?'selected':''}>${cur}</option>`).join('')}</select></div>
-  <div><label>سعر الصرف إلى ${esc(D.household.base_currency)}</label>
+    ${Object.keys(EXP).map(cur=>`<option value="${cur}" ${cur===D.household.base_currency?'selected':''}>${esc(currencyLabel(cur))}</option>`).join('')}</select></div>
+  <div><label>سعر الصرف إلى ${esc(currencyLabel(D.household.base_currency))}</label>
     <input id="fFx" inputmode="decimal" placeholder="لغير عملة الأساس"></div></div>
   ${addType==='expense'?`<label>النوع</label><select id="fCategory">${D.categories.map(c=>
     `<option ${prefill.category===c.name?'selected':''}>${esc(c.name)}</option>`).join('')}</select>
@@ -286,8 +361,8 @@ function renderAdd(){
 }
 async function saveEntry(){
   const external = addType==='expense' && $('#fExternal') && $('#fExternal').checked;
-  const body = {type:addType, amount:$('#fAmount').value, date:$('#fDate').value,
-    currency:$('#fCurrency').value, fxRate:$('#fFx').value?Number($('#fFx').value):undefined,
+  const body = {type:addType, amount:normalizeDigits($('#fAmount').value), date:$('#fDate').value,
+    currency:$('#fCurrency').value, fxRate:$('#fFx').value?Number(normalizeDigits($('#fFx').value)):undefined,
     walletId: external?null:$('#fWallet').value, personId:$('#fPerson').value||null,
     externalPayer:external, userName: external?$('#fPayer').value:'',
     notes:$('#fNotes').value, clientId:'web:'+Date.now()+':'+Math.random().toString(36).slice(2)};
@@ -319,7 +394,7 @@ function openEdit(id){
 async function saveEdit(id){
   const e = D.entries.find(x=>x.id===id);
   const walletId = $('#eWallet').value || null;
-  const body = {type:e.type, amount:$('#eAmount').value, currency:e.currency, fxRate:e.fx_rate,
+  const body = {type:e.type, amount:normalizeDigits($('#eAmount').value), currency:e.currency, fxRate:e.fx_rate,
     date:$('#eDate').value, walletId, externalPayer:!walletId && e.type==='expense',
     userName:$('#ePayer').value, personId:e.person_id, notes:e.notes||''};
   if (e.type==='expense'){ body.category=$('#eCategory').value; body.item=$('#eItem').value; }
@@ -354,6 +429,18 @@ function renderSettings(){
     <label>حجم الخط</label><select id="scaleSel"><option value="normal">عادي</option>
     <option value="large" ${a.scale==='large'?'selected':''}>كبير</option></select>
     <label><input type="checkbox" id="hijriChk" style="width:auto" ${a.hijri?'checked':''}> إظهار التاريخ الهجري</label>
+    <label>نظام الأرقام</label><select id="digitsSel">
+      <option value="western" ${a.digits!=='eastern'?'selected':''}>مغربية 0123456789</option>
+      <option value="eastern" ${a.digits==='eastern'?'selected':''}>مشرقية ٠١٢٣٤٥٦٧٨٩</option></select>
+    <label>عرض العملة</label><select id="currencyDisplaySel" onchange="document.getElementById('currencyCustomWrap').classList.toggle('hidden',this.value!=='custom')">
+      <option value="code" ${!a.currencyDisplay||a.currencyDisplay==='code'?'selected':''}>الرمز الدولي (EGP، SAR، USD)</option>
+      <option value="arabic-short" ${a.currencyDisplay==='arabic-short'?'selected':''}>اختصار عربي لكل عملة (ج، ر.س، د.ك، $)</option>
+      <option value="arabic-name" ${a.currencyDisplay==='arabic-name'?'selected':''}>اسم عربي لكل عملة (جنيه مصري، ريال سعودي، دولار أمريكي)</option>
+      <option value="custom" ${a.currencyDisplay==='custom'?'selected':''}>نص حر لعملة الأساس فقط</option></select>
+    <div id="currencyCustomWrap" class="${a.currencyDisplay==='custom'?'':'hidden'}">
+      <label>نص عملة الأساس (مثل ج أو جنيه أو جنيه مصري)</label>
+      <input id="currencyCustom" value="${esc(a.currencyCustom||'')}"></div>
+    <p class="muted">الاختصار العربي خاص بكل عملة على حدة، ومن لا اختصار معروفًا له يبقى رمزه الدولي. يُحفظ الاختيار في تفضيلاتك على الخادم فيتبعك بين الأجهزة.</p>
     <button class="btn" onclick="saveAppearance()">تطبيق المظهر</button></section>
   <section class="card"><h2>إسنادي الافتراضي وتقسيمتي</h2>
     <label>الاسم الافتراضي</label><select id="prefPerson"><option value="">—</option>${D.people.map(p=>
@@ -389,30 +476,36 @@ function renderSettings(){
     <p class="muted">المتكرر لا يُخصم تلقائيًا؛ يؤكَّد يدويًا من الرئيسة عند الاستحقاق.</p></section>
   <section class="card"><h2>الأسرة</h2>
     <div class="row"><span>الاسم</span><b>${esc(D.household.name)}</b></div>
-    <div class="row"><span>عملة الأساس</span><b>${esc(D.household.base_currency)}</b></div>
+    <div class="row"><span>عملة الأساس</span><b>${esc(currencyLabel(D.household.base_currency))}</b></div>
     <div class="row"><span>تقسيمة الأسرة</span><b>${(D.household.split||[]).join('/')}</b></div>
     <div class="row"><span>دورك</span><b>${D.role==='owner'?'مالك':'عضو'}</b></div></section>`
   + extraSettingsHtml();
   loadMembers();
 }
-function saveAppearance(){
-  localStorage.setItem('masrofati-appearance', JSON.stringify({theme:$('#themeSel').value,
-    mode:$('#modeSel').value, density:$('#densitySel').value, scale:$('#scaleSel').value,
-    hijri:$('#hijriChk').checked}));
-  applyAppearance(); toast('طُبق المظهر');
+async function saveAppearance(){
+  const a = {theme:$('#themeSel').value, mode:$('#modeSel').value,
+    density:$('#densitySel').value, scale:$('#scaleSel').value, hijri:$('#hijriChk').checked,
+    digits:$('#digitsSel').value, currencyDisplay:$('#currencyDisplaySel').value,
+    currencyCustom:$('#currencyCustom').value.trim()};
+  localStorage.setItem('masrofati-appearance', JSON.stringify(a));
+  applyAppearance(); applyDigits(); render();
+  try{ await api('/prefs/settings','PUT',{settings:{digits:a.digits,
+    currencyDisplay:a.currencyDisplay, currencyCustom:a.currencyCustom}});
+    toast('طُبق المظهر وحُفظ في تفضيلاتك'); }
+  catch(e){ toast('طُبق على الجهاز، وتعذر الحفظ على الخادم: ' + e.message); }
 }
 async function savePrefs(){
   try{ await api('/prefs','PUT',{defaultPersonId:$('#prefPerson').value||null,
     defaultWalletId:$('#prefWallet').value||null,
-    split:[0,1,2].map(i=>Number($('#split'+i).value))});
+    split:[0,1,2].map(i=>Number(normalizeDigits($('#split'+i).value)))});
     toast('حُفظ'); await load(); }catch(e){ toast(e.message); }
 }
 async function addPerson(){ try{ await api('/people','POST',{name:$('#newPerson').value}); await load(); }catch(e){ toast(e.message); } }
-async function addWallet(){ try{ await api('/wallets','POST',{name:$('#newWallet').value, opening:$('#newWalletOpening').value||undefined}); toast('أُضيفت المحفظة'); await load(); }catch(e){ toast(e.message); } }
-async function saveBudget(){ try{ await api('/budgets','PUT',{category:$('#budgetCat').value, month, amount:$('#budgetAmount').value}); await load(); }catch(e){ toast(e.message); } }
+async function addWallet(){ try{ await api('/wallets','POST',{name:$('#newWallet').value, opening:$('#newWalletOpening').value?normalizeDigits($('#newWalletOpening').value):undefined}); toast('أُضيفت المحفظة'); await load(); }catch(e){ toast(e.message); } }
+async function saveBudget(){ try{ await api('/budgets','PUT',{category:$('#budgetCat').value, month, amount:normalizeDigits($('#budgetAmount').value)}); await load(); }catch(e){ toast(e.message); } }
 async function deleteBudget(cat){ try{ await api('/budgets?category='+encodeURIComponent(cat)+'&month='+month,'DELETE'); await load(); }catch(e){ toast(e.message); } }
 async function addRecurring(){ try{ await api('/recurring','POST',{item:$('#recItem').value, category:$('#recCat').value,
-  amount:$('#recAmount').value, dayOfMonth:Number($('#recDay').value)}); await load(); }catch(e){ toast(e.message); } }
+  amount:normalizeDigits($('#recAmount').value), dayOfMonth:Number(normalizeDigits($('#recDay').value))}); await load(); }catch(e){ toast(e.message); } }
 async function deleteRecurring(id){ try{ await api('/recurring/'+id,'DELETE'); await load(); }catch(e){ toast(e.message); } }
 document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>{screen=b.dataset.screen;render();});
 $('#fab').onclick=()=>{screen='add';render();};
@@ -420,7 +513,7 @@ $('#fab').onclick=()=>{screen='add';render();};
 function fillFx(){
   const cur = $('#fCurrency').value;
   const rate = (D.rates||[]).find(r=>r.currency===cur);
-  $('#fFx').value = cur===D.household.base_currency ? '' : (rate ? rate.rate : '');
+  $('#fFx').value = cur===D.household.base_currency ? '' : (rate ? convertDigits(rate.rate, digitMode()) : '');
 }
 let analysisYear = String(new Date().getFullYear()), analysisData = null;
 async function renderAnalysis(){
@@ -437,7 +530,7 @@ async function renderAnalysis(){
   }).join(''):'<p class="muted">لا بيانات.</p>'}</section>`;
   $('#app').innerHTML = `<h1>التحليل</h1>
   <section class="card"><div class="inline"><input id="yearPick" inputmode="numeric" value="${analysisYear}">
-  <button class="btn2" onclick="analysisYear=document.getElementById('yearPick').value;analysisData=null;renderAnalysis()">عرض السنة</button></div>
+  <button class="btn2" onclick="analysisYear=normalizeDigits(document.getElementById('yearPick').value);analysisData=null;renderAnalysis()">عرض السنة</button></div>
   <div class="cols"><div><span class="small">دخل السنة</span><b>${money(a.summary.income)}</b></div>
   <div><span class="small">مصروفات السنة</span><b>${money(a.summary.expenses)}</b></div>
   <div><span class="small">الفائض</span><b>${money(a.summary.surplus)}</b></div></div>
@@ -476,8 +569,8 @@ function extraSettingsHtml(){
     <label>المبلغ بعملة الأساس</label><input id="trAmount" inputmode="decimal">
     <button class="btn" onclick="addTransfer()">تنفيذ التحويل</button></details>
   <details class="card"><summary>أسعار الصرف</summary>
-    ${(D.rates||[]).map(r=>`<div class="row"><span>${esc(r.currency)}</span><span>${r.rate} <span class="muted">${esc(r.source||'')}</span></span></div>`).join('')||'<p class="muted">لا أسعار محفوظة بعد.</p>'}
-    <div class="grid2"><select id="rateCur">${Object.keys(EXP).map(cur=>`<option>${cur}</option>`).join('')}</select>
+    ${(D.rates||[]).map(r=>`<div class="row"><span>${esc(currencyLabel(r.currency))}</span><span>${r.rate} <span class="muted">${esc(r.source||'')}</span></span></div>`).join('')||'<p class="muted">لا أسعار محفوظة بعد.</p>'}
+    <div class="grid2"><select id="rateCur">${Object.keys(EXP).map(cur=>`<option value="${cur}">${esc(currencyLabel(cur))}</option>`).join('')}</select>
     <input id="rateVal" inputmode="decimal" placeholder="السعر إلى عملة الأساس"></div>
     <div class="inline"><button class="btn2" onclick="saveRate()">حفظ يدوي</button>
     <button class="btn2" onclick="refreshRates()">تحديث تلقائي</button></div></details>
@@ -524,14 +617,16 @@ function extraSettingsHtml(){
     <p><b>الدخول من المتصفح؟</b> أرسل /login للبوت وأدخل الرمز في صفحة الدخول، أو ودجت تيليجرام إن فعّله المالك.</p>
     <p><b>الدعوة؟</b> المالك ينشئ رابطًا من الإعدادات؛ المدعو عضو أو مشاهد فقط، والعزل بين الأسر صارم.</p>
     <p><b>التصدير؟</b> CSV للقيود وJSON نسخة كاملة من الإعدادات، واستيراد CSV بنفس العناوين.</p>
-    <p class="muted">آخر تحديث للمساعدة: المرحلة الثانية — تحليل وتحويل وصرف ودعوات وإشعارات ودخول متصفح.</p></details>`;
+    <p><b>الأرقام والعملة؟</b> من الإعدادات اختر الأرقام مغربية (0-9) أو مشرقية (٠-٩) فتطبق على كل الواجهة،
+    وعرض العملة رمزًا دوليًا أو اختصارًا/اسمًا عربيًا خاصًا بكل عملة أو نصًا حرًا لعملة الأساس.</p>
+    <p class="muted">آخر تحديث للمساعدة: خيارا نظام الأرقام وعرض العملة لكل مستخدم.</p></details>`;
 }
 async function addTransfer(){ try{ await api('/transfers','POST',{fromWalletId:$('#trFrom').value,
-  toWalletId:$('#trTo').value, amount:$('#trAmount').value}); toast('تم التحويل'); await load(); }
+  toWalletId:$('#trTo').value, amount:normalizeDigits($('#trAmount').value)}); toast('تم التحويل'); await load(); }
   catch(e){ toast(e.message); } }
 async function deleteTransfer(id){ try{ await api('/transfers/'+id,'DELETE'); await load(); }catch(e){ toast(e.message); } }
 async function saveRate(){ try{ await api('/rates','PUT',{currency:$('#rateCur').value,
-  rate:Number($('#rateVal').value)}); toast('حُفظ السعر'); await load(); }catch(e){ toast(e.message); } }
+  rate:Number(normalizeDigits($('#rateVal').value))}); toast('حُفظ السعر'); await load(); }catch(e){ toast(e.message); } }
 async function refreshRates(){ try{ const r=await api('/rates/refresh','POST',{});
   toast('حُدثت ' + r.rates.length + ' عملة'); await load(); }catch(e){ toast(e.message); } }
 async function downloadExport(format){
@@ -550,7 +645,7 @@ async function importCsv(){
 }
 async function createInvite(){
   try{ const r = await api('/invites','POST',{role:$('#inviteRole').value,
-      days:Number($('#inviteDays').value)});
+      days:Number(normalizeDigits($('#inviteDays').value))});
     $('#inviteOut').innerHTML = `<p class="small">رابط تيليجرام:<br><b>${esc(r.telegramLink)}</b></p>
       <p class="small">رابط المتصفح:<br><b>${esc(r.browserLink)}</b></p>`;
   }catch(e){ toast(e.message); }
@@ -581,8 +676,8 @@ async function deleteCategory(id){ try{ await api('/categories/'+id,'DELETE'); a
   catch(e){ toast(e.message); } }
 async function saveNotifySettings(){
   try{ await api('/prefs/settings','PUT',{settings:{
-    morningEnabled:$('#stMorning').checked, morningHour:Number($('#stMorningHour').value),
-    eveningEnabled:$('#stEvening').checked, eveningHour:Number($('#stEveningHour').value),
+    morningEnabled:$('#stMorning').checked, morningHour:Number(normalizeDigits($('#stMorningHour').value)),
+    eveningEnabled:$('#stEvening').checked, eveningHour:Number(normalizeDigits($('#stEveningHour').value)),
     weeklyEnabled:$('#stWeekly').checked, monthlyBackup:$('#stBackup').checked}});
     toast('حُفظت الإعدادات'); }catch(e){ toast(e.message); }
 }
@@ -629,7 +724,7 @@ async function onTelegramAuth(user){
 async function codeLogin(){
   try{ const r = await fetch('/api/auth/code-login', {method:'POST',
       headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({code:$('#loginCode').value})}).then(x=>x.json());
+      body:JSON.stringify({code:normalizeDigits($('#loginCode').value)})}).then(x=>x.json());
     if (!r.ok) throw new Error(r.message||'فشل الدخول');
     sessionToken = r.session; localStorage.setItem('masrofati-session', sessionToken);
     await load();
