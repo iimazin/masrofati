@@ -167,7 +167,7 @@ app.get('/health', (c) => c.json({
 }));
 
 app.use('*', async (c, next) => {
-  if (c.req.path === '/api/health' || c.req.path === '/api/bot') return next();
+  if (c.req.path === '/api/health' || c.req.path === '/api/bot' || c.req.path === '/api/setup-webhook') return next();
   const user = verifyInitData(c.req.header('x-telegram-init-data'), process.env.BOT_TOKEN);
   if (!user) return c.json({ ok: false, code: 'UNAUTHORIZED', message: 'افتح التطبيق من تليجرام' }, 401);
   const member = await ensureHousehold(user);
@@ -491,6 +491,15 @@ app.post('/bot', async (c) => {
     await tg('sendMessage', { chat_id: chatId, text: 'تعذر التنفيذ: ' + (err.message || 'خطأ') }).catch(() => {});
   }
   return c.json({ ok: true });
+});
+
+// تسجيل Webhook من الخادم نفسه (يحمل رمز البوت) بحماية سر البيئة
+app.post('/setup-webhook', async (c) => {
+  const secret = process.env.WEBHOOK_SECRET;
+  if (!secret || c.req.header('x-setup-secret') !== secret) return c.json({ ok: false }, 403);
+  const appUrl = process.env.APP_URL || 'https://mymasrofat.vercel.app';
+  const r = await tg('setWebhook', { url: appUrl + '/api/bot', secret_token: secret });
+  return c.json({ ok: Boolean(r && r.ok), description: r && r.description });
 });
 
 export default async function handler(req, res) {
