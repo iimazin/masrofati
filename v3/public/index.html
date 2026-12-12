@@ -3,25 +3,313 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>مصروفاتي v3</title>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<title>مصروفاتي</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#EEF7F3;--surface:#fff;--hero:#093828;--accent:#0D7A52;--text:#111318;--muted:#5F6B7A}
-*{box-sizing:border-box}body{margin:0;font-family:'IBM Plex Sans Arabic',sans-serif;background:var(--bg);color:var(--text);padding:20px}
-.hero{background:var(--hero);color:#fff;border-radius:20px;padding:24px;max-width:560px;margin:40px auto}
-.card{background:var(--surface);border-radius:20px;padding:18px;max-width:560px;margin:14px auto}
-.muted{color:var(--muted)}
+:root{--font:'Thmanyah Sans','IBM Plex Sans Arabic','Readex Pro',sans-serif;--bg:#EEF7F3;--surface:#fff;--soft:#D3F3E4;--hero:#093828;--text:#111318;--muted:#5F6B7A;--border:#E2E8F0;--accent:#0D7A52;--accent-fg:#fff;--danger:#B91C1C;color-scheme:light}
+[data-theme=bento]{--bg:#F4F7FA;--soft:#DFF1FA;--hero:#0F1115;--accent:#111318}
+[data-theme=amber]{--bg:#FCF8F0;--soft:#FDECC8;--hero:#1F1912;--accent:#D97706}
+[data-theme=obsidian]{--bg:#0D1017;--surface:#161B24;--soft:#1F2837;--hero:#07090D;--text:#F1F5F9;--muted:#94A3B8;--border:#263042;--accent:#38BDF8;--accent-fg:#081018;color-scheme:dark}
+[data-mode=dark]{color-scheme:dark;--bg:#0D1017;--surface:#161B24;--soft:#1F2837;--hero:#07090D;--text:#F1F5F9;--muted:#94A3B8;--border:#263042}
+[data-mode=dark][data-theme=bento]{--accent:#E2E8F0;--accent-fg:#0D1017;--soft:#1E293B}
+[data-mode=dark][data-theme=emerald]{--accent:#34D399;--accent-fg:#052E22;--soft:#12352A;--hero:#06231A}
+[data-mode=dark][data-theme=amber]{--accent:#FBBF24;--accent-fg:#2A1D02;--soft:#3A2C12;--hero:#1C1408}
+*{box-sizing:border-box;min-width:0}
+html,body{overflow-x:hidden}
+body{margin:0;font-family:var(--font);background:var(--bg);color:var(--text);font-variant-numeric:tabular-nums;padding:14px 14px 92px;max-width:640px;margin-inline:auto}
+h1{font-size:20px;margin:4px 0 12px}h2{font-size:13px;margin:0 0 10px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:20px;padding:16px;margin-bottom:12px}
+.hero{background:var(--hero);color:#fff;border-radius:20px;padding:20px;margin-bottom:12px}
+.hero .big{font-size:30px;font-weight:800}
+.cols{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center;margin-top:14px}
+.cols b{display:block;font-size:15px;overflow:hidden;text-overflow:ellipsis}
+.muted{color:var(--muted);font-size:12px}.small{font-size:12px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid var(--border)}
+.row:last-child{border-bottom:0}
+.bar{height:8px;background:var(--soft);border-radius:99px;overflow:hidden;margin:6px 0}
+.bar i{display:block;height:100%;background:var(--accent);border-radius:99px}
+button{font-family:inherit;cursor:pointer}
+.btn{background:var(--accent);color:var(--accent-fg);border:0;border-radius:14px;padding:11px 16px;font-weight:700;width:100%}
+.btn2{background:var(--soft);color:var(--text);border:0;border-radius:12px;padding:8px 12px;font-weight:700}
+.btn-danger{background:transparent;color:var(--danger);border:1px solid var(--danger);border-radius:12px;padding:8px 12px;font-weight:700}
+.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}
+.chip{flex:0 0 auto;background:var(--surface);border:1px dashed var(--border);border-radius:12px;padding:8px 12px;font-weight:700;color:var(--text)}
+input,select,textarea{font-family:inherit;width:100%;padding:11px;border:1px solid var(--border);border-radius:12px;background:var(--surface);color:var(--text);margin:4px 0 10px}
+label{font-size:12px;font-weight:700;color:var(--muted)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.inline{display:flex;gap:8px}.inline input{flex:1}.inline button{flex:0 0 auto}
+nav{position:fixed;bottom:0;right:0;left:0;background:var(--surface);border-top:1px solid var(--border);display:flex;justify-content:space-around;padding:8px 4px calc(8px + env(safe-area-inset-bottom));z-index:5}
+nav button{background:none;border:0;color:var(--muted);font-weight:700;font-size:12px;padding:6px 10px;border-radius:12px}
+nav button.on{color:var(--accent);background:var(--soft)}
+.fab{position:fixed;bottom:78px;inset-inline-end:18px;width:56px;height:56px;border-radius:50%;background:var(--accent);color:var(--accent-fg);border:0;font-size:26px;box-shadow:0 8px 20px rgba(0,0,0,.25);z-index:6}
+.hidden{display:none!important}
+.attn{background:#FEF3C7;color:#92400E;border-radius:20px;padding:14px;margin-bottom:12px}
+[data-mode=dark] .attn{background:#3A2C12;color:#FCD34D}
+dialog{border:0;border-radius:20px;background:var(--surface);color:var(--text);width:min(92vw,480px);max-height:88vh;overflow:auto}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+.toast{position:fixed;top:14px;inset-inline:14px;background:var(--hero);color:#fff;border-radius:14px;padding:12px;text-align:center;z-index:20}
+.seg{display:flex;background:var(--soft);border-radius:14px;padding:4px;margin-bottom:12px}
+.seg button{flex:1;border:0;background:none;padding:9px;border-radius:11px;font-weight:700;color:var(--text)}
+.seg button.on{background:var(--surface)}
 </style>
 </head>
 <body>
-<div class="hero"><h1>مصروفاتي v3</h1><p>النموذج الموازي على نموذج مِحور — قيد البناء، والتطبيق الحي لم يُمسّ.</p></div>
-<div class="card"><b>حالة الخادم</b><p class="muted" id="health">جارٍ الفحص…</p></div>
+<div id="app"><p class="muted">جارٍ التحميل…</p></div>
+<button class="fab hidden" id="fab" aria-label="إضافة قيد">+</button>
+<nav id="nav" class="hidden">
+  <button data-screen="home" class="on">الرئيسة</button>
+  <button data-screen="log">السجل</button>
+  <button data-screen="add">إضافة</button>
+  <button data-screen="settings">الإعدادات</button>
+</nav>
+<dialog id="editDlg"></dialog>
 <script>
-fetch('/api/health').then(r=>r.json()).then(d=>{
-  document.getElementById('health').textContent =
-    'يعمل · Supabase ' + (d.supabaseConfigured?'مضبوط':'غير مضبوط بعد') +
-    ' · البوت ' + (d.botConfigured?'مضبوط':'غير مضبوط بعد');
-}).catch(()=>{document.getElementById('health').textContent='تعذر الوصول إلى الخادم';});
+const tg = window.Telegram && window.Telegram.WebApp;
+if (tg) { tg.ready(); tg.expand(); }
+const initData = tg ? tg.initData : '';
+let D = null, screen = 'home', month = new Date().toISOString().slice(0,7);
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const EXP = {EGP:2,SAR:2,AED:2,KWD:3,QAR:2,BHD:3,OMR:3,JOD:3,USD:2,EUR:2,GBP:2,TRY:2,JPY:0};
+function money(minor, cur) {
+  cur = cur || (D && D.household.base_currency) || 'EGP';
+  const e = EXP[cur] ?? 2;
+  return (Number(minor) / 10**e).toLocaleString('ar-EG', {minimumFractionDigits:e, maximumFractionDigits:e}) + ' ' + cur;
+}
+function toast(t){ const d=document.createElement('div'); d.className='toast'; d.textContent=t; document.body.appendChild(d); setTimeout(()=>d.remove(),2600); }
+async function api(path, method='POST', body) {
+  const r = await fetch('/api'+path, {method, headers:{'Content-Type':'application/json','x-telegram-init-data':initData},
+    body: body === undefined ? undefined : JSON.stringify(body)});
+  const j = await r.json().catch(()=>({}));
+  if (!r.ok || j.ok === false) throw new Error(j.message || 'حدث خطأ');
+  return j;
+}
+async function load(){ D = await api('/bootstrap','POST',{month}); render(); }
+function applyAppearance(){
+  const a = JSON.parse(localStorage.getItem('masrofati-appearance') || '{}');
+  document.documentElement.dataset.theme = a.theme || 'emerald';
+  document.documentElement.dataset.mode = a.mode || 'light';
+}
+applyAppearance();
+function personName(id){ const p=(D.people||[]).find(x=>x.id===id); return p?p.name:''; }
+function walletName(id){ const w=(D.wallets||[]).find(x=>x.id===id); return w?w.name:''; }
+function entryRow(e, editBtn){
+  const inc = e.type==='income';
+  return `<div class="row"><div><b>${esc(inc ? (e.source||'دخل') : (e.item||e.category))}</b>
+    <div class="muted">${esc(e.date)} · ${esc(inc?'دخل':e.category)}${e.external_payer?' · على حساب الغير':''}${personName(e.person_id)?' · '+esc(personName(e.person_id)):''}${walletName(e.wallet_id)?' · '+esc(walletName(e.wallet_id)):''}</div></div>
+    <div style="text-align:end"><b style="color:${inc?'var(--accent)':'inherit'}">${inc?'+':'−'}${money(e.amount_minor,e.currency)}</b>
+    ${editBtn?`<div><button class="btn2" onclick="openEdit('${e.id}')">تعديل</button></div>`:''}</div></div>`;
+}
+function render(){
+  $('#nav').classList.remove('hidden'); $('#fab').classList.remove('hidden');
+  document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.screen===screen));
+  ({home:renderHome, log:renderLog, add:renderAdd, settings:renderSettings})[screen]();
+}
+function renderHome(){
+  const s = D.summary, today = new Date().toISOString().slice(0,10);
+  const todayExp = D.entries.filter(e=>e.type==='expense'&&e.date===today).reduce((a,e)=>a+Number(e.base_amount_minor),0);
+  const attn = [];
+  for (const r of D.dueRecurring) attn.push(`<div class="row"><span>متكرر مستحق: <b>${esc(r.item)}</b> — ${money(r.amount_minor,r.currency)}${r.overdue?' (فائت)':''}</span>
+    <span class="inline"><button class="btn2" onclick="confirmRecurring('${r.id}')">أكّدت الدفع</button>
+    <button class="btn2" onclick="skipRecurring('${r.id}')">تخطي الشهر</button></span></div>`);
+  const ext = D.entries.filter(e=>e.external_payer);
+  if (ext.length) attn.push(`<div class="row"><span>على حساب الغير هذا الشهر: ${money(ext.reduce((a,e)=>a+Number(e.base_amount_minor),0))} في ${ext.length} قيدًا</span></div>`);
+  const budgetRows = D.budgets.map(b=>{
+    const spent = s.byCategory[b.category]||0, pct = b.amount_minor?Math.min(100,spent/b.amount_minor*100):0;
+    return {...b, spent, pct, left:Number(b.amount_minor)-spent};
+  }).sort((a,b)=>b.pct-a.pct).slice(0,3);
+  const upcoming = D.recurring.filter(r=>r.enabled!==false && !D.dueRecurring.find(d=>d.id===r.id)).slice(0,5);
+  const goal = D.household.savings_target_minor;
+  const saved = (s.balance.find(b=>b.group==='ادخار')||{}).amount||0;
+  $('#app').innerHTML = `
+  <h1>مصروفاتي <span class="muted">${esc(D.household.name)}</span></h1>
+  <section class="hero"><div class="small">فائض ${esc(month)}</div><div class="big">${money(s.surplus)}</div>
+    <div class="cols"><div><span class="small">الدخل</span><b>${money(s.income)}</b></div>
+    <div><span class="small">المصروفات</span><b>${money(s.expenses)}</b></div>
+    <div><span class="small">إنفاق اليوم</span><b>${money(todayExp)}</b></div></div></section>
+  ${attn.length?`<section class="attn"><h2>يحتاج انتباهًا</h2>${attn.join('')}</section>`:''}
+  <section class="card"><h2>توازن أنواع المصروفات <span class="muted">(تقسيمتك ${D.split.join('/')})</span></h2>
+    ${s.balance.map(b=>`<div class="row"><span>${esc(b.group)}</span><span>${money(b.amount)} · ${b.pct}% <span class="muted">/ مستهدف ${b.target}%</span></span></div>
+      <div class="bar"><i style="width:${Math.min(100,b.pct)}%"></i></div>`).join('')}
+    ${s.savingsRate!==null?`<p class="muted">معدل الادخار من الدخل: ${s.savingsRate}%</p>`:''}</section>
+  ${goal?`<section class="card"><h2>هدف الادخار</h2><div class="row"><span>ادخرت هذا الشهر</span><b>${money(saved)} / ${money(goal)}</b></div>
+    <div class="bar"><i style="width:${Math.min(100,saved/goal*100)}%"></i></div></section>`:''}
+  ${budgetRows.length?`<section class="card"><h2>أقرب الميزانيات إلى حدها</h2>${budgetRows.map(b=>`
+    <div class="row"><span>${esc(b.category)}</span><span>${b.left>=0?'المتبقي '+money(b.left):'تجاوز '+money(-b.left)}</span></div>
+    <div class="bar"><i style="width:${b.pct}%"></i></div>`).join('')}</section>`:''}
+  ${upcoming.length?`<section class="card"><h2>القادم من المتكرر</h2>${upcoming.map(r=>
+    `<div class="row"><span>${esc(r.item)} <span class="muted">يوم ${r.day_of_month}</span></span><b>${money(r.amount_minor,r.currency)}</b></div>`).join('')}</section>`:''}
+  ${D.topItems.length?`<section class="card"><h2>الأكثر استخدامًا</h2><div class="chips">${D.topItems.map((t,i)=>
+    `<button class="chip" onclick="quickFill(${i})">${esc(t.item)} ×${t.count}</button>`).join('')}</div></section>`:''}
+  <section class="card"><h2>المحافظ</h2>${D.wallets.length?D.wallets.map(w=>
+    `<div class="row"><span>${esc(w.name)}</span><b>${money(D.walletBalances[w.id]??w.opening_minor)}</b></div>`).join('')
+    :'<p class="muted">لا محافظ بعد — أضف محفظة من الإعدادات، فالمحفظة إلزامية لكل قيد.</p>'}</section>
+  <section class="card"><h2>أحدث القيود</h2>${D.entries.slice(0,8).map(e=>entryRow(e,true)).join('')||'<p class="muted">لا قيود هذا الشهر بعد.</p>'}</section>`;
+}
+function renderLog(){
+  $('#app').innerHTML = `<h1>السجل</h1>
+  <section class="card"><div class="inline"><input type="month" id="monthPick" value="${month}">
+  <button class="btn2" onclick="month=document.getElementById('monthPick').value;load()">عرض</button></div>
+  <input id="search" placeholder="بحث في البنود والأنواع" oninput="filterLog(this.value)">
+  <div id="logRows">${D.entries.map(e=>entryRow(e,true)).join('')||'<p class="muted">لا قيود في هذا الشهر.</p>'}</div></section>`;
+}
+function filterLog(q){
+  q = q.trim();
+  const rows = D.entries.filter(e=>!q || (e.item||'').includes(q) || (e.category||'').includes(q) || (e.source||'').includes(q));
+  $('#logRows').innerHTML = rows.map(e=>entryRow(e,true)).join('') || '<p class="muted">لا نتائج.</p>';
+}
+let addType = 'expense', prefill = {};
+function renderAdd(){
+  const prefs = D.prefs || {};
+  $('#app').innerHTML = `<h1>إضافة قيد</h1><section class="card">
+  <div class="seg"><button class="${addType==='expense'?'on':''}" onclick="addType='expense';renderAdd()">مصروف</button>
+  <button class="${addType==='income'?'on':''}" onclick="addType='income';renderAdd()">دخل</button></div>
+  <label>المبلغ (${esc(D.household.base_currency)})</label>
+  <input id="fAmount" inputmode="decimal" value="${esc(prefill.amount||'')}">
+  ${addType==='expense'?`<label>النوع</label><select id="fCategory">${D.categories.map(c=>
+    `<option ${prefill.category===c.name?'selected':''}>${esc(c.name)}</option>`).join('')}</select>
+  <label>البند</label><input id="fItem" value="${esc(prefill.item||'')}">
+  <label><input type="checkbox" id="fExternal" style="width:auto" onchange="document.getElementById('walletWrap').classList.toggle('hidden',this.checked);document.getElementById('payerWrap').classList.toggle('hidden',!this.checked)"> على حساب الغير</label>
+  <div id="payerWrap" class="hidden"><label>اسم الدافع</label><input id="fPayer"></div>`
+  :`<label>المصدر</label><input id="fSource">`}
+  <div id="walletWrap"><label>المحفظة</label><select id="fWallet">${D.wallets.filter(w=>w.active!==false).map(w=>
+    `<option value="${w.id}" ${prefs.default_wallet_id===w.id?'selected':''}>${esc(w.name)}</option>`).join('')}</select></div>
+  <label>الاسم</label><select id="fPerson"><option value="">—</option>${D.people.filter(p=>p.active!==false).map(p=>
+    `<option value="${p.id}" ${prefs.default_person_id===p.id?'selected':''}>${esc(p.name)}</option>`).join('')}</select>
+  <label>التاريخ</label><input type="date" id="fDate" value="${new Date().toISOString().slice(0,10)}">
+  <label>ملاحظات</label><input id="fNotes">
+  <button class="btn" onclick="saveEntry()">حفظ القيد</button></section>`;
+  prefill = {};
+}
+async function saveEntry(){
+  const external = addType==='expense' && $('#fExternal') && $('#fExternal').checked;
+  const body = {type:addType, amount:$('#fAmount').value, date:$('#fDate').value,
+    walletId: external?null:$('#fWallet').value, personId:$('#fPerson').value||null,
+    externalPayer:external, userName: external?$('#fPayer').value:'',
+    notes:$('#fNotes').value, clientId:'web:'+Date.now()+':'+Math.random().toString(36).slice(2)};
+  if (addType==='expense'){ body.category=$('#fCategory').value; body.item=$('#fItem').value; }
+  else body.source=$('#fSource').value;
+  try{ await api('/entries','POST',body); toast('حُفظ القيد'); screen='home'; await load(); }
+  catch(e){ toast(e.message); }
+}
+function quickFill(i){ const t=D.topItems[i]; const e=EXP[t.currency]??2;
+  prefill={item:t.item, category:t.category, amount:String(Number(t.amountMinor)/10**e)}; addType='expense'; screen='add'; render(); }
+function openEdit(id){
+  const e = D.entries.find(x=>x.id===id); if(!e) return;
+  const exp = EXP[e.currency]??2;
+  $('#editDlg').innerHTML = `<h2>تعديل قيد</h2>
+  <label>المبلغ</label><input id="eAmount" inputmode="decimal" value="${Number(e.amount_minor)/10**exp}">
+  ${e.type==='expense'?`<label>النوع</label><select id="eCategory">${D.categories.map(c=>
+    `<option ${e.category===c.name?'selected':''}>${esc(c.name)}</option>`).join('')}</select>
+  <label>البند</label><input id="eItem" value="${esc(e.item||'')}">`
+  :`<label>المصدر</label><input id="eSource" value="${esc(e.source||'')}">`}
+  <label>المحفظة</label><select id="eWallet"><option value="">— على حساب الغير —</option>${D.wallets.map(w=>
+    `<option value="${w.id}" ${e.wallet_id===w.id?'selected':''}>${esc(w.name)}</option>`).join('')}</select>
+  <label>اسم الدافع (لعلى حساب الغير)</label><input id="ePayer" value="${esc(e.user_name||'')}">
+  <label>التاريخ</label><input type="date" id="eDate" value="${esc(e.date)}">
+  <button class="btn" onclick="saveEdit('${e.id}')">حفظ التعديل</button>
+  <p></p><button class="btn-danger" style="width:100%" onclick="deleteEntry('${e.id}')">حذف القيد</button>
+  <p></p><button class="btn2" style="width:100%" onclick="document.getElementById('editDlg').close()">إغلاق</button>`;
+  $('#editDlg').showModal();
+}
+async function saveEdit(id){
+  const e = D.entries.find(x=>x.id===id);
+  const walletId = $('#eWallet').value || null;
+  const body = {type:e.type, amount:$('#eAmount').value, currency:e.currency, fxRate:e.fx_rate,
+    date:$('#eDate').value, walletId, externalPayer:!walletId && e.type==='expense',
+    userName:$('#ePayer').value, personId:e.person_id, notes:e.notes||''};
+  if (e.type==='expense'){ body.category=$('#eCategory').value; body.item=$('#eItem').value; }
+  else body.source=$('#eSource').value;
+  try{ await api('/entries/'+id,'PUT',body); $('#editDlg').close(); toast('حُفظ التعديل'); await load(); }
+  catch(err){ toast(err.message); }
+}
+async function deleteEntry(id){
+  if (!confirm('حذف هذا القيد؟')) return;
+  try{ await api('/entries/'+id,'DELETE'); $('#editDlg').close(); toast('حُذف القيد'); await load(); }
+  catch(e){ toast(e.message); }
+}
+async function confirmRecurring(id){
+  try{ await api('/recurring/'+id+'/confirm','POST',{}); toast('سُجل الدفع'); await load(); }
+  catch(e){ toast(e.message); }
+}
+async function skipRecurring(id){
+  try{ await api('/recurring/'+id+'/skip','POST',{}); toast('تُخطي هذا الشهر'); await load(); }
+  catch(e){ toast(e.message); }
+}
+function renderSettings(){
+  const a = JSON.parse(localStorage.getItem('masrofati-appearance')||'{}');
+  const prefs = D.prefs||{};
+  $('#app').innerHTML = `<h1>الإعدادات</h1>
+  <section class="card"><h2>المظهر</h2>
+    <label>الثيم</label><select id="themeSel">${[['emerald','زمردي'],['bento','بينتو'],['amber','كهرماني'],['obsidian','أوبسيديان']]
+      .map(([v,n])=>`<option value="${v}" ${(a.theme||'emerald')===v?'selected':''}>${n}</option>`).join('')}</select>
+    <label>الوضع</label><select id="modeSel"><option value="light" ${a.mode!=='dark'?'selected':''}>فاتح</option>
+    <option value="dark" ${a.mode==='dark'?'selected':''}>داكن</option></select>
+    <button class="btn" onclick="saveAppearance()">تطبيق المظهر</button></section>
+  <section class="card"><h2>إسنادي الافتراضي وتقسيمتي</h2>
+    <label>الاسم الافتراضي</label><select id="prefPerson"><option value="">—</option>${D.people.map(p=>
+      `<option value="${p.id}" ${prefs.default_person_id===p.id?'selected':''}>${esc(p.name)}</option>`).join('')}</select>
+    <label>المحفظة الافتراضية</label><select id="prefWallet"><option value="">—</option>${D.wallets.map(w=>
+      `<option value="${w.id}" ${prefs.default_wallet_id===w.id?'selected':''}>${esc(w.name)}</option>`).join('')}</select>
+    <label>تقسيمتي (احتياجات، رغبات، ادخار — مجموعها 100)</label>
+    <div class="grid2" style="grid-template-columns:1fr 1fr 1fr">${D.split.map((v,i)=>
+      `<input id="split${i}" inputmode="numeric" value="${v}">`).join('')}</div>
+    <button class="btn" onclick="savePrefs()">حفظ الإسناد والتقسيمة</button></section>
+  <section class="card"><h2>الأسماء</h2>
+    ${D.people.map(p=>`<div class="row"><span>${esc(p.name)}</span></div>`).join('')||'<p class="muted">لا أسماء بعد.</p>'}
+    <div class="inline"><input id="newPerson" placeholder="اسم جديد"><button class="btn2" onclick="addPerson()">إضافة</button></div></section>
+  <section class="card"><h2>المحافظ</h2>
+    ${D.wallets.map(w=>`<div class="row"><span>${esc(w.name)}</span><b>${money(D.walletBalances[w.id]??w.opening_minor)}</b></div>`).join('')||'<p class="muted">لا محافظ بعد.</p>'}
+    <input id="newWallet" placeholder="محفظة جديدة">
+    <input id="newWalletOpening" inputmode="decimal" placeholder="الرصيد الافتتاحي بعملة الأساس (اختياري)">
+    <button class="btn" onclick="addWallet()">إضافة محفظة</button></section>
+  <section class="card"><h2>ميزانيات ${esc(month)}</h2>
+    ${D.budgets.map(b=>`<div class="row"><span>${esc(b.category)}</span><span>${money(b.amount_minor)}
+      <button class="btn2" onclick="deleteBudget('${esc(b.category)}')">حذف</button></span></div>`).join('')||'<p class="muted">لا ميزانيات هذا الشهر.</p>'}
+    <label>النوع</label><select id="budgetCat">${D.categories.map(c=>`<option>${esc(c.name)}</option>`).join('')}</select>
+    <label>المبلغ</label><input id="budgetAmount" inputmode="decimal">
+    <button class="btn" onclick="saveBudget()">حفظ الميزانية</button></section>
+  <section class="card"><h2>المتكرر</h2>
+    ${D.recurring.map(r=>`<div class="row"><span>${esc(r.item)} <span class="muted">يوم ${r.day_of_month} · ${esc(r.category)}</span></span>
+      <span>${money(r.amount_minor,r.currency)} <button class="btn2" onclick="deleteRecurring('${r.id}')">حذف</button></span></div>`).join('')||'<p class="muted">لا قواعد متكررة.</p>'}
+    <label>البند</label><input id="recItem">
+    <label>النوع</label><select id="recCat">${D.categories.map(c=>`<option>${esc(c.name)}</option>`).join('')}</select>
+    <div class="grid2"><div><label>المبلغ</label><input id="recAmount" inputmode="decimal"></div>
+    <div><label>يوم الاستحقاق</label><input id="recDay" inputmode="numeric" value="1"></div></div>
+    <button class="btn" onclick="addRecurring()">إضافة قاعدة</button>
+    <p class="muted">المتكرر لا يُخصم تلقائيًا؛ يؤكَّد يدويًا من الرئيسة عند الاستحقاق.</p></section>
+  <section class="card"><h2>الأسرة</h2>
+    <div class="row"><span>الاسم</span><b>${esc(D.household.name)}</b></div>
+    <div class="row"><span>عملة الأساس</span><b>${esc(D.household.base_currency)}</b></div>
+    <div class="row"><span>تقسيمة الأسرة</span><b>${(D.household.split||[]).join('/')}</b></div>
+    <div class="row"><span>دورك</span><b>${D.role==='owner'?'مالك':'عضو'}</b></div></section>`;
+}
+function saveAppearance(){
+  localStorage.setItem('masrofati-appearance', JSON.stringify({theme:$('#themeSel').value, mode:$('#modeSel').value}));
+  applyAppearance(); toast('طُبق المظهر');
+}
+async function savePrefs(){
+  try{ await api('/prefs','PUT',{defaultPersonId:$('#prefPerson').value||null,
+    defaultWalletId:$('#prefWallet').value||null,
+    split:[0,1,2].map(i=>Number($('#split'+i).value))});
+    toast('حُفظ'); await load(); }catch(e){ toast(e.message); }
+}
+async function addPerson(){ try{ await api('/people','POST',{name:$('#newPerson').value}); await load(); }catch(e){ toast(e.message); } }
+async function addWallet(){ try{ await api('/wallets','POST',{name:$('#newWallet').value, opening:$('#newWalletOpening').value||undefined}); toast('أُضيفت المحفظة'); await load(); }catch(e){ toast(e.message); } }
+async function saveBudget(){ try{ await api('/budgets','PUT',{category:$('#budgetCat').value, month, amount:$('#budgetAmount').value}); await load(); }catch(e){ toast(e.message); } }
+async function deleteBudget(cat){ try{ await api('/budgets?category='+encodeURIComponent(cat)+'&month='+month,'DELETE'); await load(); }catch(e){ toast(e.message); } }
+async function addRecurring(){ try{ await api('/recurring','POST',{item:$('#recItem').value, category:$('#recCat').value,
+  amount:$('#recAmount').value, dayOfMonth:Number($('#recDay').value)}); await load(); }catch(e){ toast(e.message); } }
+async function deleteRecurring(id){ try{ await api('/recurring/'+id,'DELETE'); await load(); }catch(e){ toast(e.message); } }
+document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>{screen=b.dataset.screen;render();});
+$('#fab').onclick=()=>{screen='add';render();};
+if (!initData) {
+  $('#app').innerHTML = `<section class="hero"><h1>مصروفاتي</h1>
+    <p>افتح التطبيق من تليجرام: هذا التطبيق يعمل داخل تليجرام فقط، من زر القائمة في بوت @MyMasrofatBot.</p></section>`;
+} else {
+  load().catch(e=>{ $('#app').innerHTML = `<section class="card"><h2>تعذر التحميل</h2><p class="muted">${esc(e.message)}</p></section>`; });
+}
 </script>
 </body>
 </html>

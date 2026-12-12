@@ -1,0 +1,121 @@
+// اختبارات منطق v3 — تعمل بـ node دون أسرار حقيقية
+import assert from 'node:assert';
+import crypto from 'node:crypto';
+import {
+  parseAmountToMinor, verifyInitData, validateEntryInput,
+  computeSummary, dueRecurring, parseQuickAdd
+} from '../api/index.js';
+
+let passed = 0;
+const t = (name, fn) => { fn(); passed++; console.log('ok -', name); };
+
+// المبالغ
+t('parseAmount EGP', () => assert.equal(parseAmountToMinor('50.25', 'EGP'), 5025));
+t('parseAmount KWD 3 decimals', () => assert.equal(parseAmountToMinor('1.234', 'KWD'), 1234));
+t('parseAmount JPY 0 decimals', () => assert.equal(parseAmountToMinor('500', 'JPY'), 500));
+t('parseAmount rejects extra fraction', () =>
+  assert.throws(() => parseAmountToMinor('1.234', 'EGP'), e => e.code === 'INVALID_AMOUNT'));
+t('parseAmount rejects unknown currency', () =>
+  assert.throws(() => parseAmountToMinor('10', 'XXX'), e => e.code === 'UNKNOWN_CURRENCY'));
+t('parseAmount rejects zero/negative/text', () => {
+  for (const bad of ['0', '-5', 'abc', '']) assert.throws(() => parseAmountToMinor(bad, 'EGP'));
+});
+
+// مصادقة initData
+function makeInitData(user, token) {
+  const params = new URLSearchParams({
+    auth_date: String(Math.floor(Date.now() / 1000)),
+    query_id: 'test', user: JSON.stringify(user)
+  });
+  const check = [...params.entries()].sort(([a], [b]) => a < b ? -1 : 1)
+    .map(([k, v]) => `${k}=${v}`).join('\n');
+  const secret = crypto.createHmac('sha256', 'WebAppData').update(token).digest();
+  params.set('hash', crypto.createHmac('sha256', secret).update(check).digest('hex'));
+  return params.toString();
+}
+t('verifyInitData accepts valid signature', () => {
+  const user = verifyInitData(makeInitData({ id: 42, first_name: 'M' }, 'test-token'), 'test-token');
+  assert.equal(user.id, 42);
+});
+t('verifyInitData rejects wrong token', () =>
+  assert.equal(verifyInitData(makeInitData({ id: 42 }, 'test-token'), 'other-token'), null));
+t('verifyInitData rejects tampered user', () => {
+  const good = makeInitData({ id: 42 }, 'test-token');
+  const bad = good.replace(encodeURIComponent('"id":42'), encodeURIComponent('"id":99'));
+  assert.equal(verifyInitData(bad, 'test-token'), null);
+});
+t('verifyInitData rejects empty', () => assert.equal(verifyInitData('', 'x'), null));
+
+// التحقق من القيد والعزل التطبيقي
+t('wallet required', () =>
+  assert.throws(() => validateEntryInput({ amount: '10', item: 'قهوة' }, 'EGP'),
+    e => e.code === 'WALLET_REQUIRED'));
+t('external payer needs payer name, no wallet', () => {
+  assert.throws(() => validateEntryInput({ amount: '10', externalPayer: true }, 'EGP'),
+    e => e.code === 'PAYER_REQUIRED');
+  const row = validateEntryInput({ amount: '10', externalPayer: true, userName: 'أحمد', walletId: 'w1' }, 'EGP');
+  assert.equal(row.wallet_id, null);
+  assert.equal(row.external_payer, true);
+});
+t('entry row amounts base currency', () => {
+  const row = validateEntryInput({ amount: '25.50', walletId: 'w1', category: 'طعام وشراب', item: 'غداء' }, 'EGP');
+  assert.equal(row.amount_minor, 2550);
+  assert.equal(row.base_amount_minor, 2550);
+});
+t('foreign currency needs fx and converts', () => {
+  assert.throws(() => validateEntryInput({ amount: '10', currency: 'USD', walletId: 'w1' }, 'EGP'),
+    e => e.code === 'FX_REQUIRED');
+  const row = validateEntryInput({ amount: '10', currency: 'USD', fxRate: 50, walletId: 'w1' }, 'EGP');
+  assert.equal(row.base_amount_minor, 50000);
+});
+
+// الملخص وتوازن الأنواع
+t('computeSummary balance with user split', () => {
+  const entries = [
+    { type: 'income', base_amount_minor: 100000, status: 'active' },
+    { type: 'expense', category: 'طعام وشراب', base_amount_minor: 30000, status: 'active' },
+    { type: 'expense', category: 'ترفيه', base_amount_minor: 10000, status: 'active' },
+    { type: 'expense', category: 'الادخار والاستثمار', base_amount_minor: 20000, status: 'active' },
+    { type: 'expense', category: 'ترفيه', base_amount_minor: 99999, status: 'deleted' }
+  ];
+  const groups = { 'طعام وشراب': 'احتياجات', 'ترفيه': 'رغبات', 'الادخار والاستثمار': 'ادخار' };
+  const s = computeSummary(entries, groups, [60, 25, 15]);
+  assert.equal(s.income, 100000);
+  assert.equal(s.expenses, 60000);
+  assert.equal(s.surplus, 40000);
+  assert.deepEqual(s.balance.map(b => b.target), [60, 25, 15]);
+  assert.equal(s.balance[0].pct, 50);
+  assert.equal(s.savingsRate, 20);
+});
+
+// المتكرر المستحق
+t('dueRecurring due/overdue/done/future', () => {
+  const today = new Date(Date.UTC(2026, 11, 12));
+  const rules = [
+    { id: 'a', enabled: true, day_of_month: 12, start_date: '2026-01-01', last_run_ym: '2026-11' },
+    { id: 'b', enabled: true, day_of_month: 1, start_date: '2026-01-01', last_run_ym: '2026-11' },
+    { id: 'c', enabled: true, day_of_month: 1, start_date: '2026-01-01', last_run_ym: '2026-12' },
+    { id: 'd', enabled: true, day_of_month: 20, start_date: '2026-01-01', last_run_ym: '2026-11' },
+    { id: 'e', enabled: false, day_of_month: 1, start_date: '2026-01-01', last_run_ym: null },
+    { id: 'f', enabled: true, day_of_month: 31, start_date: '2026-01-01', last_run_ym: '2026-11' }
+  ];
+  const due = dueRecurring(rules, today);
+  assert.deepEqual(due.map(r => r.id), ['a', 'b']);
+  assert.equal(due[1].overdue, true);
+});
+t('dueRecurring short month clamps day 31', () => {
+  const feb28 = new Date(Date.UTC(2027, 1, 28));
+  const due = dueRecurring(
+    [{ id: 'x', enabled: true, day_of_month: 31, start_date: '2026-01-01', last_run_ym: '2027-01' }], feb28);
+  assert.equal(due.length, 1);
+});
+
+// الإضافة السريعة
+t('parseQuickAdd', () => {
+  assert.deepEqual(parseQuickAdd('50 قهوة'), { amount: '50', item: 'قهوة' });
+  assert.deepEqual(parseQuickAdd('25,5 غداء عمل'), { amount: '25.5', item: 'غداء عمل' });
+  assert.equal(parseQuickAdd('قهوة'), null);
+  assert.equal(parseQuickAdd('/start'), null);
+});
+
+console.log(`\n${passed} tests passed`);
