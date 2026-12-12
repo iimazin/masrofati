@@ -59,6 +59,14 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 
 details.card summary{cursor:pointer;font-weight:800;font-size:13px}
 details.card[open] summary{margin-bottom:10px}
+.settings-section{padding:0;overflow:hidden}
+.settings-section-head{width:100%;display:flex;justify-content:space-between;align-items:center;gap:10px;background:none;border:0;padding:16px;cursor:pointer;color:var(--text);font:inherit;font-weight:800;text-align:start}
+.settings-section-head .sub{display:block;font-size:11px;font-weight:600;color:var(--muted);margin-top:2px}
+.section-arrow{flex:0 0 auto;width:26px;height:26px;border-radius:50%;background:var(--soft);display:grid;place-items:center;font-size:13px;transition:transform .2s}
+.settings-section.open .section-arrow{transform:rotate(-90deg)}
+.settings-section-body{padding:0 12px 4px}
+.settings-section-body .card{box-shadow:none}
+.settings-search{margin-bottom:12px}
 .cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}
 .cal div{background:var(--soft);border-radius:10px;padding:6px 2px;font-size:11px;min-height:44px}
 .cal b{display:block;font-size:12px}
@@ -145,7 +153,8 @@ function money(minor, cur) {
 function applyDigits(root){
   const mode = digitMode();
   const walker = document.createTreeWalker(root || document.body, NodeFilter.SHOW_TEXT, {
-    acceptNode: n => (n.parentElement && /^(SCRIPT|STYLE)$/.test(n.parentElement.tagName))
+    acceptNode: n => (n.parentElement && (/^(SCRIPT|STYLE)$/.test(n.parentElement.tagName)
+      || n.parentElement.closest('[data-keep-digits]')))
       ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT });
   const nodes = []; while (walker.nextNode()) nodes.push(walker.currentNode);
   for (const n of nodes){ const v = convertDigits(n.nodeValue, mode); if (v !== n.nodeValue) n.nodeValue = v; }
@@ -253,7 +262,7 @@ function renderHome(){
     `<div class="row"><span>${esc(r.item)} <span class="muted">يوم ${r.day_of_month}</span></span><b>${money(r.amount_minor,r.currency)}</b></div>`).join('')}</section>`:''}
   ${D.topItems.length?`<section class="card"><h2>الأكثر استخدامًا</h2><div class="chips">${D.topItems.map((t,i)=>
     `<button class="chip" onclick="quickFill(${i})">${esc(t.item)} ×${t.count}</button>`).join('')}</div></section>`:''}
-  <section class="card"><h2>المحافظ</h2>${D.wallets.length?D.wallets.map(w=>
+  <section class="card" data-settings-card="wallets"><h2>المحافظ</h2>${D.wallets.length?D.wallets.map(w=>
     `<div class="row"><span>${esc(w.name)}</span><b>${money(D.walletBalances[w.id]??w.opening_minor)}</b></div>`).join('')
     :'<p class="muted">لا محافظ بعد — أضف محفظة من الإعدادات، فالمحفظة إلزامية لكل قيد.</p>'}</section>
   <section class="card"><h2>أحدث القيود</h2>${D.entries.slice(0,8).map(e=>entryRow(e,true)).join('')||'<p class="muted">لا قيود هذا الشهر بعد.</p>'}</section>`;
@@ -419,7 +428,8 @@ function renderSettings(){
   const a = JSON.parse(localStorage.getItem('masrofati-appearance')||'{}');
   const prefs = D.prefs||{};
   $('#app').innerHTML = `<h1>الإعدادات</h1>
-  <section class="card"><h2>المظهر</h2>
+  <input class="settings-search" id="settingsSearch" placeholder="ابحث في الإعدادات…" oninput="filterSettings(this.value)">
+  <section class="card" data-settings-card="appearance"><h2>المظهر والعرض</h2>
     <label>الثيم</label><select id="themeSel">${[['emerald','زمردي'],['bento','بينتو'],['amber','كهرماني'],['obsidian','أوبسيديان']]
       .map(([v,n])=>`<option value="${v}" ${(a.theme||'emerald')===v?'selected':''}>${n}</option>`).join('')}</select>
     <label>الوضع</label><select id="modeSel"><option value="light" ${a.mode!=='dark'?'selected':''}>فاتح</option>
@@ -429,7 +439,7 @@ function renderSettings(){
     <label>حجم الخط</label><select id="scaleSel"><option value="normal">عادي</option>
     <option value="large" ${a.scale==='large'?'selected':''}>كبير</option></select>
     <label><input type="checkbox" id="hijriChk" style="width:auto" ${a.hijri?'checked':''}> إظهار التاريخ الهجري</label>
-    <label>نظام الأرقام</label><select id="digitsSel">
+    <label>نظام الأرقام</label><select id="digitsSel" data-keep-digits>
       <option value="western" ${a.digits!=='eastern'?'selected':''}>مغربية 0123456789</option>
       <option value="eastern" ${a.digits==='eastern'?'selected':''}>مشرقية ٠١٢٣٤٥٦٧٨٩</option></select>
     <label>عرض العملة</label><select id="currencyDisplaySel" onchange="document.getElementById('currencyCustomWrap').classList.toggle('hidden',this.value!=='custom')">
@@ -442,7 +452,7 @@ function renderSettings(){
       <input id="currencyCustom" value="${esc(a.currencyCustom||'')}"></div>
     <p class="muted">الاختصار العربي خاص بكل عملة على حدة، ومن لا اختصار معروفًا له يبقى رمزه الدولي. يُحفظ الاختيار في تفضيلاتك على الخادم فيتبعك بين الأجهزة.</p>
     <button class="btn" onclick="saveAppearance()">تطبيق المظهر</button></section>
-  <section class="card"><h2>إسنادي الافتراضي وتقسيمتي</h2>
+  <section class="card" data-settings-card="prefs"><h2>إسنادي الافتراضي وتقسيمتي</h2>
     <label>الاسم الافتراضي</label><select id="prefPerson"><option value="">—</option>${D.people.map(p=>
       `<option value="${p.id}" ${prefs.default_person_id===p.id?'selected':''}>${esc(p.name)}</option>`).join('')}</select>
     <label>المحفظة الافتراضية</label><select id="prefWallet"><option value="">—</option>${D.wallets.map(w=>
@@ -451,7 +461,7 @@ function renderSettings(){
     <div class="grid2" style="grid-template-columns:1fr 1fr 1fr">${D.split.map((v,i)=>
       `<input id="split${i}" inputmode="numeric" value="${v}">`).join('')}</div>
     <button class="btn" onclick="savePrefs()">حفظ الإسناد والتقسيمة</button></section>
-  <section class="card"><h2>الأسماء</h2>
+  <section class="card" data-settings-card="people"><h2>الأسماء</h2>
     ${D.people.map(p=>`<div class="row"><span>${esc(p.name)}</span></div>`).join('')||'<p class="muted">لا أسماء بعد.</p>'}
     <div class="inline"><input id="newPerson" placeholder="اسم جديد"><button class="btn2" onclick="addPerson()">إضافة</button></div></section>
   <section class="card"><h2>المحافظ</h2>
@@ -459,13 +469,13 @@ function renderSettings(){
     <input id="newWallet" placeholder="محفظة جديدة">
     <input id="newWalletOpening" inputmode="decimal" placeholder="الرصيد الافتتاحي بعملة الأساس (اختياري)">
     <button class="btn" onclick="addWallet()">إضافة محفظة</button></section>
-  <section class="card"><h2>ميزانيات ${esc(month)}</h2>
+  <section class="card" data-settings-card="budgets"><h2>ميزانيات ${esc(month)}</h2>
     ${D.budgets.map(b=>`<div class="row"><span>${esc(b.category)}</span><span>${money(b.amount_minor)}
       <button class="btn2" onclick="deleteBudget('${esc(b.category)}')">حذف</button></span></div>`).join('')||'<p class="muted">لا ميزانيات هذا الشهر.</p>'}
     <label>النوع</label><select id="budgetCat">${D.categories.map(c=>`<option>${esc(c.name)}</option>`).join('')}</select>
     <label>المبلغ</label><input id="budgetAmount" inputmode="decimal">
     <button class="btn" onclick="saveBudget()">حفظ الميزانية</button></section>
-  <section class="card"><h2>المتكرر</h2>
+  <section class="card" data-settings-card="recurring"><h2>المتكرر</h2>
     ${D.recurring.map(r=>`<div class="row"><span>${esc(r.item)} <span class="muted">يوم ${r.day_of_month} · ${esc(r.category)}</span></span>
       <span>${money(r.amount_minor,r.currency)} <button class="btn2" onclick="deleteRecurring('${r.id}')">حذف</button></span></div>`).join('')||'<p class="muted">لا قواعد متكررة.</p>'}
     <label>البند</label><input id="recItem">
@@ -474,14 +484,86 @@ function renderSettings(){
     <div><label>يوم الاستحقاق</label><input id="recDay" inputmode="numeric" value="1"></div></div>
     <button class="btn" onclick="addRecurring()">إضافة قاعدة</button>
     <p class="muted">المتكرر لا يُخصم تلقائيًا؛ يؤكَّد يدويًا من الرئيسة عند الاستحقاق.</p></section>
-  <section class="card"><h2>الأسرة</h2>
+  <section class="card" data-settings-card="household"><h2>الأسرة</h2>
     <div class="row"><span>الاسم</span><b>${esc(D.household.name)}</b></div>
     <div class="row"><span>عملة الأساس</span><b>${esc(currencyLabel(D.household.base_currency))}</b></div>
     <div class="row"><span>تقسيمة الأسرة</span><b>${(D.household.split||[]).join('/')}</b></div>
+    <div class="row"><span>هدف الادخار الشهري</span><b>${D.household.savings_target_minor?money(D.household.savings_target_minor):'—'}</b></div>
     <div class="row"><span>دورك</span><b>${D.role==='owner'?'مالك':'عضو'}</b></div></section>`
   + extraSettingsHtml();
+  organizeSettings();
   loadMembers();
 }
+// تجميع بطاقات الإعدادات في أقسام قابلة للطي على نمط مِحور:
+// قسم واحد مفتوح، حالته محفوظة على الجهاز، والمساعدة أخيرًا دائمًا.
+const SETTINGS_SECTIONS = [
+  ['account','حسابي وتفضيلاتي','الإسناد الافتراضي والتقسيمة',['prefs']],
+  ['appearance','المظهر والعرض','الثيم والأرقام والعملة والخط',['appearance']],
+  ['family','أسرتي','بيانات الأسرة والأسماء والأعضاء والدعوات',['household','people','members']],
+  ['money','المال والمحافظ','المحافظ والتحويل وأسعار الصرف',['wallets','transfers','rates']],
+  ['planning','التخطيط','الميزانيات والمتكرر والأنواع',['budgets','recurring','categories']],
+  ['messages','رسائلي','الإشعارات والملخصات',['notify']],
+  ['data','بياناتي','النسخ والتصدير والاستيراد والنشاط',['data','activity']],
+];
+function organizeSettings(){
+  const app = $('#app');
+  const cards = [...app.querySelectorAll('[data-settings-card]')];
+  const help = cards.find(c=>c.dataset.settingsCard==='help');
+  const stored = localStorage.getItem('masrofati-settings-section');
+  const openId = stored === null ? 'account' : stored;
+  const frag = document.createDocumentFragment();
+  for (const [id,title,sub,ids] of SETTINGS_SECTIONS){
+    const matched = ids.map(i=>cards.find(c=>c.dataset.settingsCard===i)).filter(Boolean);
+    if (!matched.length) continue;
+    const wrap = document.createElement('section');
+    wrap.className = 'card settings-section' + (openId===id?' open':'');
+    wrap.dataset.section = id;
+    const head = document.createElement('button');
+    head.type='button'; head.className='settings-section-head';
+    head.setAttribute('aria-expanded', openId===id?'true':'false');
+    head.innerHTML = `<span>${title}<span class="sub">${sub}</span></span><span class="section-arrow">◂</span>`;
+    head.onclick = () => toggleSettingsSection(id);
+    const body = document.createElement('div');
+    body.className='settings-section-body';
+    body.style.display = openId===id ? '' : 'none';
+    matched.forEach(c=>body.appendChild(c));
+    wrap.append(head, body);
+    frag.appendChild(wrap);
+  }
+  const placed = new Set(frag.querySelectorAll('[data-settings-card]'));
+  cards.forEach(c=>{ if (c!==help && !placed.has(c)) frag.appendChild(c); });
+  if (help) frag.appendChild(help);
+  app.appendChild(frag);
+}
+function toggleSettingsSection(id){
+  const wasOpen = localStorage.getItem('masrofati-settings-section') === id;
+  localStorage.setItem('masrofati-settings-section', wasOpen ? '' : id);
+  document.querySelectorAll('.settings-section').forEach(sec=>{
+    const open = !wasOpen && sec.dataset.section===id;
+    sec.classList.toggle('open', open);
+    sec.querySelector('.settings-section-body').style.display = open ? '' : 'none';
+    sec.querySelector('.settings-section-head').setAttribute('aria-expanded', open?'true':'false');
+  });
+}
+function filterSettings(q){
+  q = String(q||'').trim();
+  document.querySelectorAll('.settings-section').forEach(sec=>{
+    let any=false;
+    sec.querySelectorAll('[data-settings-card]').forEach(card=>{
+      const hit = !q || card.textContent.includes(q);
+      card.style.display = hit ? '' : 'none';
+      if (hit) any=true;
+    });
+    sec.style.display = any ? '' : 'none';
+    if (q && any){
+      sec.classList.add('open');
+      sec.querySelector('.settings-section-body').style.display='';
+    }
+  });
+  const help = document.querySelector('[data-settings-card="help"]');
+  if (help) help.style.display = (!q || help.textContent.includes(q)) ? '' : 'none';
+}
+
 async function saveAppearance(){
   const a = {theme:$('#themeSel').value, mode:$('#modeSel').value,
     density:$('#densitySel').value, scale:$('#scaleSel').value, hijri:$('#hijriChk').checked,
@@ -560,28 +642,30 @@ function extraSettingsHtml(){
   const st = (D.prefs && D.prefs.settings) || {};
   const chk = (id,label,on) => `<label><input type="checkbox" id="${id}" style="width:auto" ${on?'checked':''}> ${label}</label><br>`;
   return `
-  <details class="card"><summary>التحويل بين المحافظ</summary>
+  <section class="card" data-settings-card="transfers"><h2>التحويل بين المحافظ</h2>
     ${(D.transfers||[]).map(t=>`<div class="row"><span>${esc(walletName(t.from_wallet_id))} ← ${esc(walletName(t.to_wallet_id))}
       <span class="muted">${esc(t.date)}</span></span><span>${money(t.amount_minor)}
       <button class="btn2" onclick="deleteTransfer('${t.id}')">حذف</button></span></div>`).join('')||'<p class="muted">لا تحويلات بعد.</p>'}
     <label>من محفظة</label><select id="trFrom">${D.wallets.map(w=>`<option value="${w.id}">${esc(w.name)}</option>`).join('')}</select>
     <label>إلى محفظة</label><select id="trTo">${D.wallets.map(w=>`<option value="${w.id}">${esc(w.name)}</option>`).join('')}</select>
     <label>المبلغ بعملة الأساس</label><input id="trAmount" inputmode="decimal">
-    <button class="btn" onclick="addTransfer()">تنفيذ التحويل</button></details>
-  <details class="card"><summary>أسعار الصرف</summary>
+    <button class="btn" onclick="addTransfer()">تنفيذ التحويل</button></section>
+  <section class="card" data-settings-card="rates"><h2>أسعار الصرف</h2>
     ${(D.rates||[]).map(r=>`<div class="row"><span>${esc(currencyLabel(r.currency))}</span><span>${r.rate} <span class="muted">${esc(r.source||'')}</span></span></div>`).join('')||'<p class="muted">لا أسعار محفوظة بعد.</p>'}
     <div class="grid2"><select id="rateCur">${Object.keys(EXP).map(cur=>`<option value="${cur}">${esc(currencyLabel(cur))}</option>`).join('')}</select>
     <input id="rateVal" inputmode="decimal" placeholder="السعر إلى عملة الأساس"></div>
     <div class="inline"><button class="btn2" onclick="saveRate()">حفظ يدوي</button>
-    <button class="btn2" onclick="refreshRates()">تحديث تلقائي</button></div></details>
-  <details class="card"><summary>النسخ الاحتياطي والتصدير والاستيراد</summary>
+    <button class="btn2" onclick="refreshRates()">تحديث تلقائي</button></div></section>
+  <section class="card" data-settings-card="data"><h2>النسخ الاحتياطي والتصدير والاستيراد</h2>
     <div class="inline"><button class="btn2" onclick="downloadExport('csv')">تصدير CSV</button>
     <button class="btn2" onclick="downloadExport('json')">نسخة احتياطية JSON</button></div>
     <p class="muted">الاستيراد من CSV بعناوين: date,type,category,item,source,amount,currency,fx_rate,person,wallet,external_payer,notes
     — اسم المحفظة يجب أن يطابق محفظة موجودة.</p>
     <input type="file" id="importFile" accept=".csv,text/csv">
-    <button class="btn" onclick="importCsv()">استيراد القيود</button></details>
-  <details class="card"><summary>الدعوات والأعضاء والصلاحيات</summary>
+    <button class="btn" onclick="importCsv()">استيراد القيود</button>
+    <p class="muted">المحذوفات في سلة السجل، تُستعاد أو تُحذف نهائيًا للمالك.</p>
+    <button class="btn2" onclick="screen='log';logTrash=true;render()">فتح سلة المحذوفات</button></section>
+  <section class="card" data-settings-card="members"><h2>الدعوات والأعضاء والصلاحيات</h2>
     <div id="membersBox"><p class="muted">جارٍ تحميل الأعضاء…</p></div>
     ${D.role==='owner'?`<label>دور المدعو</label><select id="inviteRole"><option value="member">عضو</option>
       <option value="viewer">مشاهد فقط</option></select>
@@ -591,14 +675,14 @@ function extraSettingsHtml(){
     ${(D.memberships||[]).length>1?`<label>التبديل بين أسرك</label>
       <select id="householdSwitch" onchange="switchHousehold(this.value)">
       ${D.memberships.map(m=>`<option value="${m.household_id}" ${m.household_id===D.household.id?'selected':''}>${esc(m.householdName)}</option>`).join('')}</select>`:''}
-  </details>
-  <details class="card"><summary>الأنواع ومجموعاتها</summary>
+  </section>
+  <section class="card" data-settings-card="categories"><h2>الأنواع ومجموعاتها</h2>
     ${D.categories.map(c=>`<div class="row"><span>${esc(c.name)}</span><span class="muted">${esc(c.grp)}
       <button class="btn2" onclick="deleteCategory('${c.id}')">حذف</button></span></div>`).join('')}
     <div class="grid2"><input id="newCat" placeholder="نوع جديد">
     <select id="newCatGrp"><option>احتياجات</option><option selected>رغبات</option><option>ادخار</option></select></div>
-    <button class="btn" onclick="addCategory()">إضافة نوع</button></details>
-  <details class="card"><summary>الإشعارات والملخصات</summary>
+    <button class="btn" onclick="addCategory()">إضافة نوع</button></section>
+  <section class="card" data-settings-card="notify"><h2>الإشعارات والملخصات</h2>
     ${chk('stMorning','ملخص صباحي',st.morningEnabled)}
     <label>ساعة الصباح</label><input id="stMorningHour" inputmode="numeric" value="${st.morningHour??8}">
     ${chk('stEvening','ملخص مسائي',st.eveningEnabled)}
@@ -606,10 +690,10 @@ function extraSettingsHtml(){
     ${chk('stWeekly','تقرير أسبوعي (الجمعة)',st.weeklyEnabled)}
     ${chk('stBackup','نسخة شهرية CSV من البوت',st.monthlyBackup)}
     <button class="btn" onclick="saveNotifySettings()">حفظ</button>
-    <p class="muted">تنبيهات الميزانيات عند 80% و100% وتذكير المتكرر المستحق تصلك في مركز الإشعارات وتيليجرام.</p></details>
-  <details class="card"><summary>سجل النشاط</summary><div id="activityBox">
-    <button class="btn2" onclick="loadActivity()">عرض آخر النشاط</button></div></details>
-  <details class="card"><summary>المساعدة — أسئلة شائعة</summary>
+    <p class="muted">تنبيهات الميزانيات عند 80% و100% وتذكير المتكرر المستحق تصلك في مركز الإشعارات وتيليجرام.</p></section>
+  <section class="card" data-settings-card="activity"><h2>سجل النشاط</h2><div id="activityBox">
+    <button class="btn2" onclick="loadActivity()">عرض آخر النشاط</button></div></section>
+  <section class="card" data-settings-card="help"><h2>المساعدة — أسئلة شائعة</h2>
     <p><b>كيف أضيف قيدًا بسرعة؟</b> من زر + أو شرائح الأكثر استخدامًا، أو أرسل للبوت «50 قهوة».</p>
     <p><b>لماذا المحفظة إلزامية؟</b> لتبقى أرصدة المحافظ صحيحة؛ الاستثناء «على حساب الغير» باسم الدافع.</p>
     <p><b>المتكرر؟</b> لا يُخصم تلقائيًا؛ عند الاستحقاق يظهر في «يحتاج انتباهًا» بزرّي تأكيد الدفع وتخطي الشهر.</p>
@@ -619,7 +703,9 @@ function extraSettingsHtml(){
     <p><b>التصدير؟</b> CSV للقيود وJSON نسخة كاملة من الإعدادات، واستيراد CSV بنفس العناوين.</p>
     <p><b>الأرقام والعملة؟</b> من الإعدادات اختر الأرقام مغربية (0-9) أو مشرقية (٠-٩) فتطبق على كل الواجهة،
     وعرض العملة رمزًا دوليًا أو اختصارًا/اسمًا عربيًا خاصًا بكل عملة أو نصًا حرًا لعملة الأساس.</p>
-    <p class="muted">آخر تحديث للمساعدة: خيارا نظام الأرقام وعرض العملة لكل مستخدم.</p></details>`;
+    <p><b>أقسام الإعدادات؟</b> قابلة للطي مثل مِحور: حسابي وتفضيلاتي، المظهر والعرض، أسرتي، المال والمحافظ،
+    التخطيط، رسائلي، بياناتي، والمساعدة أخيرًا. ابحث في الإعدادات للوصول السريع، وحالة الطي محفوظة على جهازك.</p>
+    <p class="muted">آخر تحديث للمساعدة: أقسام إعدادات قابلة للطي مع بحث وإعادة تجميع الخيارات.</p></section>`;
 }
 async function addTransfer(){ try{ await api('/transfers','POST',{fromWalletId:$('#trFrom').value,
   toWalletId:$('#trTo').value, amount:normalizeDigits($('#trAmount').value)}); toast('تم التحويل'); await load(); }

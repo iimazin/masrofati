@@ -218,4 +218,19 @@ t('settings controls present', () => {
   for (const id of ['digitsSel', 'currencyDisplaySel', 'currencyCustom'])
     assert.ok(html.includes(`id="${id}"`), id);
 });
+t('settings collapsible sections regrouped, nothing dropped', () => {
+  for (const id of ['account','appearance','family','money','planning','messages','data'])
+    assert.ok(html.includes(`'${id}'`), id);
+  for (const card of ['prefs','appearance','household','people','members','wallets',
+    'transfers','rates','budgets','recurring','categories','notify','data','activity','help'])
+    assert.ok(html.includes(`data-settings-card="${card}"`), card);
+  assert.ok(html.includes('masrofati-settings-section'));
+  assert.ok(html.includes('filterSettings'));
+  assert.ok(!html.includes('<details class="card"><summary>التحويل'));
+});
+t('digits option labels exempt from global conversion', () => {
+  assert.ok(html.includes('id="digitsSel" data-keep-digits'));
+  assert.ok(html.includes("closest('[data-keep-digits]')"));
+  assert.ok(html.includes('مشرقية ٠١٢٣٤٥٦٧٨٩'));
+});
 console.log(`digits/currency total ${passed} tests passed`);
