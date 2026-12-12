@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" data-theme="emerald" data-mode="light" data-density="normal" data-scale="normal">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>مصروفاتي — معاينة هوية مِحور</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Readex+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+@font-face{font-family:'Thmanyah Sans';src:url('https://cdn.jsdelivr.net/gh/nicholasgasior/gfonts-arabic@main/fonts/IBMPlexSansArabic-Regular.woff2') format('woff2');font-weight:400;font-display:swap}
+:root{--font-main:'Thmanyah Sans','IBM Plex Sans Arabic','Readex Pro',sans-serif;--bg:#F4F7FA;--surface:#fff;--surface-soft:#DFF1FA;--hero-bg:#0F1115;--hero-fg:#fff;--text:#111318;--muted:#5F6B7A;--border:#E2E8F0;--accent:#111318;--accent-fg:#fff;--ok:#10B981;--warn:#F59E0B;--danger:#EF4444;--row-py:11px;--base-size:14.5px;--radius:20px;color-scheme:light}
+[data-theme="emerald"]{--bg:#EEF7F3;--surface-soft:#D3F3E4;--hero-bg:#093828;--accent:#0D7A52}
+[data-theme="amber"]{--bg:#FCF8F0;--surface-soft:#FDECC8;--hero-bg:#1F1912;--accent:#D97706}
+[data-theme="obsidian"]{--bg:#0D1017;--surface:#161B24;--surface-soft:#1F2837;--hero-bg:#07090D;--text:#F1F5F9;--muted:#94A3B8;--border:#263042;--accent:#38BDF8;--accent-fg:#081018;color-scheme:dark}
+[data-mode="dark"]{color-scheme:dark;--bg:#0D1017;--surface:#161B24;--surface-soft:#1F2837;--hero-bg:#07090D;--hero-fg:#F1F5F9;--text:#F1F5F9;--muted:#94A3B8;--border:#263042}
+[data-mode="dark"][data-theme="bento"]{--accent:#E2E8F0;--accent-fg:#0D1017;--surface-soft:#1E293B}
+[data-mode="dark"][data-theme="emerald"]{--accent:#34D399;--accent-fg:#052E22;--surface-soft:#12352A;--hero-bg:#06231A}
+[data-mode="dark"][data-theme="amber"]{--accent:#FBBF24;--accent-fg:#2A1D02;--surface-soft:#3A2C12;--hero-bg:#1C1408}
+[data-density="compact"]{--row-py:7px}[data-density="relaxed"]{--row-py:15px}
+[data-scale="small"]{--base-size:13px}[data-scale="large"]{--base-size:16px}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--font-main);background:var(--bg);color:var(--text);font-size:var(--base-size);line-height:1.55;padding-bottom:96px;-webkit-font-smoothing:antialiased}
+button,input,select{font-family:inherit;font-size:inherit;color:inherit}
+.num{font-variant-numeric:tabular-nums}
+.container{max-width:760px;margin:0 auto;padding:14px 14px 30px}
+.topbar{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);margin-bottom:14px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:1.05em}
+.logo{width:34px;height:34px;border-radius:11px;background:var(--hero-bg);color:var(--hero-fg);display:grid;place-items:center}
+.logo svg{width:19px;height:19px}
+.month-chip{background:var(--surface-soft);border:0;border-radius:999px;padding:6px 14px;font-weight:600;cursor:pointer}
+.screen{display:none}.screen.on{display:block}
+.hero{background:var(--hero-bg);color:var(--hero-fg);border-radius:var(--radius);padding:20px;margin-bottom:14px}
+.hero-top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.hero-label{opacity:.75;font-size:.9em}
+.hero-num{font-size:2.3em;font-weight:800;line-height:1.05}
+.hero-sub{opacity:.8;margin-top:4px}
+.safe{background:rgba(255,255,255,.12);border-radius:14px;padding:10px 14px;text-align:center;min-width:118px}
+.safe b{display:block;font-size:1.25em}
+.hero-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:16px}
+.hero-stat{background:rgba(255,255,255,.08);border-radius:14px;padding:10px 12px}
+.hero-stat span{opacity:.7;font-size:.85em;display:block}
+.hero-stat b{font-size:1.05em}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:16px;margin-bottom:14px}
+.card h3{font-size:1em;margin-bottom:10px;display:flex;align-items:center;gap:8px}
+.card h3 svg{width:18px;height:18px;color:var(--accent)}
+.row{display:flex;align-items:center;gap:10px;padding:var(--row-py) 0;border-bottom:1px solid var(--border)}
+.row:last-child{border-bottom:0}
+.row .grow{flex:1;min-width:0}
+.row .sub{color:var(--muted);font-size:.87em}
+.amt{font-weight:700;white-space:nowrap}
+.amt.out{color:var(--danger)}.amt.in{color:var(--ok)}
+.icon-btn{width:32px;height:32px;border-radius:10px;border:1px solid var(--border);background:var(--surface);display:grid;place-items:center;cursor:pointer;flex:none}
+.icon-btn svg{width:15px;height:15px;color:var(--muted)}
+.badge{font-size:.78em;font-weight:600;border-radius:999px;padding:2px 10px;background:var(--surface-soft);white-space:nowrap}
+.badge.warn{background:#FEF3C7;color:#92400E}.badge.danger{background:#FEE2E2;color:#991B1B}
+[data-mode="dark"] .badge.warn,[data-theme="obsidian"] .badge.warn{background:#4A3205;color:#FDE68A}
+[data-mode="dark"] .badge.danger,[data-theme="obsidian"] .badge.danger{background:#450A0A;color:#FCA5A5}
+.bar{height:8px;border-radius:999px;background:var(--surface-soft);overflow:hidden;margin-top:6px}
+.bar i{display:block;height:100%;border-radius:999px;background:var(--accent)}
+.bar i.warn{background:var(--warn)}.bar i.danger{background:var(--danger)}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{border:1px solid var(--border);background:var(--surface);border-radius:999px;padding:7px 14px;cursor:pointer;font-weight:600}
+.chip b{color:var(--accent)}
+.chip.on{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
+.chip.on b{color:inherit}
+.ring-wrap{display:flex;align-items:center;gap:16px}
+.ring{width:84px;height:84px;flex:none}
+.search{width:100%;border:1px solid var(--border);background:var(--surface);border-radius:14px;padding:11px 14px;margin-bottom:12px}
+.seg{display:grid;grid-template-columns:1fr 1fr;background:var(--surface-soft);border-radius:14px;padding:4px;margin-bottom:14px}
+.seg button{border:0;background:transparent;border-radius:11px;padding:9px;font-weight:700;cursor:pointer;color:var(--muted)}
+.seg button.on{background:var(--surface);color:var(--text);box-shadow:0 1px 4px rgba(0,0,0,.08)}
+.field{margin-bottom:12px}
+.field label{display:block;color:var(--muted);font-size:.88em;margin-bottom:5px;font-weight:600}
+.field input,.field select{width:100%;border:1px solid var(--border);background:var(--surface);border-radius:14px;padding:11px 14px}
+.big-amt{font-size:1.6em;font-weight:800;text-align:center}
+.primary{width:100%;border:0;background:var(--accent);color:var(--accent-fg);border-radius:14px;padding:13px;font-weight:700;cursor:pointer;font-size:1.02em}
+.theme-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.theme-opt{border:2px solid var(--border);background:var(--surface);border-radius:16px;padding:10px 6px;cursor:pointer;text-align:center;font-weight:600;font-size:.9em}
+.theme-opt.on{border-color:var(--accent)}
+.sw{width:30px;height:30px;border-radius:10px;margin:0 auto 6px}
+.opt-row{display:flex;justify-content:space-between;align-items:center;padding:var(--row-py) 0;border-bottom:1px solid var(--border)}
+.opt-row:last-child{border-bottom:0}
+.mini-seg{display:flex;background:var(--surface-soft);border-radius:999px;padding:3px}
+.mini-seg button{border:0;background:transparent;border-radius:999px;padding:5px 13px;cursor:pointer;font-weight:600;color:var(--muted);font-size:.9em}
+.mini-seg button.on{background:var(--surface);color:var(--text)}
+.bottom-nav{position:fixed;bottom:0;right:0;left:0;background:var(--surface);border-top:1px solid var(--border);display:grid;grid-template-columns:repeat(5,1fr);padding:8px 6px calc(8px + env(safe-area-inset-bottom));z-index:10}
+.bottom-nav button{border:0;background:transparent;cursor:pointer;color:var(--muted);font-size:.78em;font-weight:600;display:flex;flex-direction:column;align-items:center;gap:3px;padding:4px 0}
+.bottom-nav button svg{width:22px;height:22px}
+.bottom-nav button.on{color:var(--accent)}
+.fab{width:52px;height:52px;border-radius:50%;background:var(--accent)!important;color:var(--accent-fg)!important;margin:-26px auto 0;box-shadow:0 6px 18px rgba(0,0,0,.22);display:grid!important;place-items:center}
+.fab svg{width:26px!important;height:26px!important}
+.note{color:var(--muted);font-size:.88em;text-align:center;margin-top:4px}
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="topbar">
+    <div class="brand"><span class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h13a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3H6a2 2 0 0 1-2-2V7z"/><path d="M4 7V6a2 2 0 0 1 2-2h11"/><circle cx="16.5" cy="13.5" r="1" fill="currentColor"/></svg></span>مصروفاتي</div>
+    <button class="month-chip" type="button">ديسمبر 2026 ▾</button>
+  </div>
+
+  <!-- الرئيسية -->
+  <section class="screen on" id="scr-home">
+    <div class="hero">
+      <div class="hero-top">
+        <div>
+          <div class="hero-label">فائض ديسمبر حتى الآن</div>
+          <div class="hero-num num">7,600</div>
+          <div class="hero-sub">جنيه · وتيرة الإنفاق أهدأ من الشهر الماضي</div>
+        </div>
+        <div class="safe"><span>المتبقي اليومي الآمن</span><b class="num">285</b><span>جنيه / يوم</span></div>
+      </div>
+      <div class="hero-grid">
+        <div class="hero-stat"><span>الدخل</span><b class="num">14,000</b></div>
+        <div class="hero-stat"><span>المصروفات</span><b class="num">6,400</b></div>
+        <div class="hero-stat"><span>إنفاق اليوم</span><b class="num">180</b></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 9v4m0 4h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>يحتاج انتباهًا</h3>
+      <div class="row"><div class="grow">على حساب الغير غير مسوّاة<div class="sub">قيدان هذا الشهر</div></div><span class="amt num">450</span><span class="badge warn">تسوية</span></div>
+      <div class="row"><div class="grow">فاتورة الكهرباء<div class="sub">قيد متكرر فات موعده في 5 ديسمبر</div></div><span class="amt num">620</span><span class="badge danger">متأخر</span></div>
+    </div>
+
+    <div class="card">
+      <h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20V10m6 10V4m6 16v-7m4 7H2"/></svg>أقرب الميزانيات إلى حدها</h3>
+      <div class="row"><div class="grow">الغذاء<div class="bar"><i class="danger" style="width:96%"></i></div><div class="sub">متبقٍّ 120 من 3,000 · 19 يومًا على نهاية الشهر</div></div><span class="amt num">96٪</span></div>
+      <div class="row"><div class="grow">الكماليات<div class="bar"><i class="warn" style="width:78%"></i></div><div class="sub">متبقٍّ 330 من 1,500</div></div><span class="amt num">78٪</span></div>
+      <div class="row"><div class="grow">النقل<div class="bar"><i style="width:54%"></i></div><div class="sub">متبقٍّ 368 من 800</div></div><span class="amt num">54٪</span></div>
+    </div>
+
+    <div class="card">
+      <h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>هدف الادخار</h3>
+      <div class="ring-wrap">
+        <svg class="ring" viewBox="0 0 84 84"><circle cx="42" cy="42" r="36" fill="none" stroke="var(--surface-soft)" stroke-width="9"/><circle cx="42" cy="42" r="36" fill="none" stroke="var(--accent)" stroke-width="9" stroke-linecap="round" stroke-dasharray="226" stroke-dashoffset="57" transform="rotate(-90 42 42)"/></svg>
+        <div class="grow"><b class="num">1,500 من 2,000</b><div class="sub" style="color:var(--muted)">75٪ من هدف ديسمبر · متبقٍّ 500 خلال 19 يومًا</div></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4m8-4v4"/></svg>القادم هذا الأسبوع</h3>
+      <div class="row"><div class="grow">الإيجار<div class="sub">السكن</div></div><span class="badge">غدًا</span><span class="amt num">5,000</span></div>
+      <div class="row"><div class="grow">اشتراك الإنترنت<div class="sub">الخدمات</div></div><span class="badge">16 ديسمبر</span><span class="amt num">350</span></div>
+    </div>
+
+    <div class="card">
+      <h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-2.6-6.4M21 4v5h-5"/></svg>الأكثر استخدامًا — اضغط للتكرار</h3>
+      <div class="chips">
+        <button class="chip" type="button">خضروات <b class="num">50 ×12</b></button>
+        <button class="chip" type="button">لبن <b class="num">65 ×9</b></button>
+        <button class="chip" type="button">مواصلات <b class="num">30 ×8</b></button>
+        <button class="chip" type="button">خبز <b class="num">20 ×7</b></button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg>أحدث القيود</h3>
+      <div class="row"><div class="grow">خضروات<div class="sub">الغذاء · اليوم · نقدي</div></div><span class="amt out num">−50</span><button class="icon-btn" type="button" aria-label="تعديل"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M17 3a2.8 2.8 0 1 1 4 4L8 20l-5 1 1-5L17 3z"/></svg></button></div>
+      <div class="row"><div class="grow">راتب ديسمبر<div class="sub">دخل · أمس · البنك</div></div><span class="amt in num">+14,000</span><button class="icon-btn" type="button" aria-label="تعديل"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M17 3a2.8 2.8 0 1 1 4 4L8 20l-5 1 1-5L17 3z"/></svg></button></div>
+      <div class="row"><div class="grow">كتب مدرسية<div class="sub">التعليم · 10 ديسمبر · على حساب الغير</div></div><span class="amt out num">−450</span><button class="icon-btn" type="button" aria-label="تعديل"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M17 3a2.8 2.8 0 1 1 4 4L8 20l-5 1 1-5L17 3z"/></svg></button></div>
+    </div>
+    <p class="note">معاينة بهوية مِحور وبيانات وهمية — التطبيق الحي لم يُمسّ</p>
+  </section>
+
+  <!-- السجل -->
+  <section class="screen" id="scr-ledger">
+    <input class="search" type="search" placeholder="ابحث في القيود…">
+    <div class="chips" style="margin-bottom:14px">
+      <button class="chip on" type="button">الكل</button>
+      <button class="chip" type="button">مصروفات</button>
+      <button class="chip" type="button">دخل</button>
+      <button class="chip" type="button">الغذاء</button>
+      <button class="chip" type="button">على حساب الغير</button>
+    </div>
+    <div class="card">
+      <h3>اليوم · 12 ديسمبر</h3>
+      <div class="row"><div class="grow">خضروات<div class="sub">الغذاء · نقدي · أحمد</div></div><span class="amt out num">−50</span></div>
+      <div class="row"><div class="grow">مواصلات<div class="sub">النقل · نقدي</div></div><span class="amt out num">−30</span></div>
+      <div class="row"><div class="grow">لبن وجبن<div class="sub">الغذاء · البنك</div></div><span class="amt out num">−100</span></div>
+    </div>
+    <div class="card">
+      <h3>أمس · 11 ديسمبر</h3>
+      <div class="row"><div class="grow">راتب ديسمبر<div class="sub">دخل · البنك</div></div><span class="amt in num">+14,000</span></div>
+      <div class="row"><div class="grow">لحم<div class="sub">الغذاء · نقدي</div></div><span class="amt out num">−380</span></div>
+    </div>
+  </section>
+
+  <!-- الإضافة -->
+  <section class="screen" id="scr-add">
+    <div class="card">
+      <div class="seg"><button class="on" type="button">مصروف</button><button type="button">دخل</button></div>
+      <div class="field"><label>المبلغ</label><input class="big-amt num" inputmode="decimal" value="50"></div>
+      <div class="field"><label>البند</label><input value="خضروات"></div>
+      <div class="field"><label>النوع</label><select><option>الغذاء</option><option>السكن</option><option>النقل</option><option>التعليم</option></select></div>
+      <div class="field"><label>المحفظة</label><select><option>نقدي</option><option>البنك</option></select></div>
+      <div class="field"><label>على حساب</label><select><option>الأسرة</option><option>على حساب الغير</option></select></div>
+      <button class="primary" type="button">حفظ القيد</button>
+    </div>
+  </section>
+
+  <!-- المظهر -->
+  <section class="screen" id="scr-appearance">
+    <div class="card">
+      <h3>الثيم</h3>
+      <div class="theme-grid" id="themes">
+        <button class="theme-opt" type="button" data-theme="bento"><span class="sw" style="background:#111318"></span>بينتو</button>
+        <button class="theme-opt on" type="button" data-theme="emerald"><span class="sw" style="background:#0D7A52"></span>زمردي</button>
+        <button class="theme-opt" type="button" data-theme="amber"><span class="sw" style="background:#D97706"></span>كهرماني</button>
+        <button class="theme-opt" type="button" data-theme="obsidian"><span class="sw" style="background:#38BDF8"></span>أوبسيديان</button>
+      </div>
+    </div>
+    <div class="card">
+      <div class="opt-row"><span>الوضع</span><span class="mini-seg" id="modes"><button class="on" type="button" data-mode="light">فاتح</button><button type="button" data-mode="dark">داكن</button></span></div>
+      <div class="opt-row"><span>الكثافة</span><span class="mini-seg" id="density"><button type="button" data-density="compact">مدمجة</button><button class="on" type="button" data-density="normal">عادية</button><button type="button" data-density="relaxed">مريحة</button></span></div>
+      <div class="opt-row"><span>حجم الخط</span><span class="mini-seg" id="scale"><button type="button" data-scale="small">صغير</button><button class="on" type="button" data-scale="normal">عادي</button><button type="button" data-scale="large">كبير</button></span></div>
+    </div>
+    <p class="note">جرّبي الثيمات والوضع الداكن — كلها تعمل في هذه المعاينة</p>
+  </section>
+</div>
+
+<nav class="bottom-nav">
+  <button class="on" type="button" data-scr="scr-home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z"/></svg>الرئيسة</button>
+  <button type="button" data-scr="scr-ledger"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg>السجل</button>
+  <button class="fab" type="button" data-scr="scr-add" aria-label="إضافة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+  <button type="button" data-scr="scr-ledger"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20V10m6 10V4m6 16v-7m4 7H2"/></svg>التقارير</button>
+  <button type="button" data-scr="scr-appearance"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z"/></svg>المظهر</button>
+</nav>
+
+<script>
+var root=document.documentElement;
+document.querySelectorAll('.bottom-nav button').forEach(function(b){
+  b.addEventListener('click',function(){
+    document.querySelectorAll('.screen').forEach(function(s){s.classList.remove('on')});
+    document.getElementById(b.dataset.scr).classList.add('on');
+    document.querySelectorAll('.bottom-nav button').forEach(function(x){x.classList.remove('on')});
+    if(!b.classList.contains('fab'))b.classList.add('on');
+    window.scrollTo(0,0);
+  });
+});
+function seg(id,attr){
+  var el=document.getElementById(id);
+  el.querySelectorAll('button').forEach(function(b){
+    b.addEventListener('click',function(){
+      el.querySelectorAll('button').forEach(function(x){x.classList.remove('on')});
+      b.classList.add('on');
+      root.dataset[attr]=b.dataset[attr];
+    });
+  });
+}
+seg('themes','theme');seg('modes','mode');seg('density','density');seg('scale','scale');
+document.querySelectorAll('.seg button').forEach(function(b){
+  b.addEventListener('click',function(){
+    b.parentElement.querySelectorAll('button').forEach(function(x){x.classList.remove('on')});
+    b.classList.add('on');
+  });
+});
+</script>
+</body>
+</html>
