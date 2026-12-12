@@ -445,7 +445,7 @@ const state = {
   months: [], rates: {}, // currency -> {rate, date}
   fxSnapshotDate: null, fxStale: false, restatedAt: null,
   isOwner: false, userId: '',
-  lastItems: [], lastCategory: '',
+  lastItems: [], topItems: [], upcomingRecurring: null, lastCategory: '',
   currentMonth: cairoMonthStr(),
   homeSummary: null, homeEntries: [], homeError: '',
   savingsTargetMinor: 0, savingsSavedMinor: 0, pace: null,
@@ -623,6 +623,7 @@ function applyBootstrap(d) {
   state.people = (d.people || []).map(x => typeof x === 'string' ? { id: x, name: x, active: true } : { id: String(x.id || x.name), name: x.name, active: x.active !== false && x.active !== 'FALSE' });
   state.wallets = (d.wallets || []).map(x => ({ id: String(x.id || x.name), name: x.name, active: x.active !== false && x.active !== 'FALSE', openingMinor: x.openingMinor || 0, balanceMinor: x.balanceMinor != null ? x.balanceMinor : (x.openingMinor || 0) }));
   state.lastItems = d.lastItems || d.recentItems || d.last5 || [];
+  state.topItems = d.topItems || [];
   const sum = d.currentMonthSummary || d.summary || d.monthSummary || null;
   if (sum) state.homeSummary = normalizeSummary(sum);
   renderBanners();
@@ -781,6 +782,7 @@ async function refreshHome() {
     state.homeError = '';
     if (state.activeTab === 'today') render();
     loadHomeGroup();
+    loadHomeExtras();
   } catch (e) {
     if (!state.homeSummary) state.homeError = errMessage(e);
     if (state.activeTab === 'today') render();
@@ -795,6 +797,82 @@ async function loadHomeGroup() {
     if (d.split && d.split.length === 3) state.homeSplit = d.split;
     if (state.activeTab === 'today') render();
   } catch (e) { /* الشريط يُخفى إن تعذّر */ }
+}
+
+async function loadHomeExtras() {
+  // أخطر الميزانيات + القادم من المتكرر: قراءتان خفيفتان بعد ملخص الشهر.
+  // خادم أقدم بلا getUpcomingRecurring: يُخفى القسم بصمت.
+  try {
+    const p = await api('getBudgetProgress', { month: state.currentMonth });
+    state.budgetProgress = p;
+  } catch (e) { /* تبقى الميزانيات في السجل */ }
+  try {
+    const u = await api('getUpcomingRecurring', {});
+    state.upcomingRecurring = u.upcoming || [];
+  } catch (e) { state.upcomingRecurring = null; }
+  if (state.activeTab === 'today') render();
+}
+function attentionHTML() {
+  // «يحتاج انتباهًا» — بلا ميزانيات (لها قسم أخطر 3) وبلا وتيرة (في البطاقة العليا).
+  const items = [];
+  let extTot = 0, extCount = 0;
+  (state.homeEntries || []).forEach(e => {
+    if (e.externalPayer && e.type !== 'income') { extTot += entryAmountMinor(e); extCount++; }
+  });
+  if (extCount) items.push({ tone: 'amber', text: 'على حساب الغير هذا الشهر: ' + money(extTot) + ' في ' + extCount + ' قيدًا — لم تُسوَّ بعد.' });
+  (state.wallets || []).filter(x => x.active && (x.balanceMinor || 0) < 0).forEach(x => {
+    items.push({ tone: 'red', text: 'رصيد محفظة «' + x.name + '» سالب: ' + money(x.balanceMinor) + '.' });
+  });
+  (state.upcomingRecurring || []).filter(u => u.overdue).forEach(u => {
+    items.push({ tone: 'red', text: 'قيد متكرر فات موعده ولم يُنفَّذ: ' + u.item + ' · ' + u.category + ' — ' + money(u.amountMinor, u.currency || state.baseCurrency) + ' (كان ' + fmtDate(u.date) + ').' });
+  });
+  if (!items.length) return '';
+  return '<section class="bg-amber-50 rounded-2xl p-3.5 border border-amber-200/80">' +
+    '<h2 class="text-xs font-bold text-amber-800 mb-2">يحتاج انتباهًا</h2>' +
+    '<div class="space-y-1.5">' + items.map(it =>
+      '<div class="flex items-start gap-1.5 text-[11px] font-semibold ' + (it.tone === 'red' ? 'text-red-700' : 'text-amber-800') + '">' +
+      '<svg class="w-3.5 h-3.5 shrink-0 mt-px" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v4m0 4h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>' +
+      '<span>' + esc(it.text) + '</span></div>').join('') + '</div></section>';
+}
+function topBudgetsHTML() {
+  const prog = ((state.budgetProgress && state.budgetProgress.progress) || []).slice();
+  if (!prog.length) return '';
+  prog.sort((a, b) => {
+    const pa = a.pct != null ? a.pct : (a.budgetMinor ? a.spentMinor / a.budgetMinor : 0);
+    const pb = b.pct != null ? b.pct : (b.budgetMinor ? b.spentMinor / b.budgetMinor : 0);
+    return pb - pa;
+  });
+  const today = cairoTodayStr();
+  const daysLeft = daysInMonth(state.currentMonth) - (+today.slice(8, 10));
+  return '<section class="bg-white rounded-2xl p-3.5 border border-slate-200/70 shadow-xs">' +
+    '<div class="flex items-center justify-between mb-2.5"><h2 class="text-xs font-bold text-slate-700">أقرب الميزانيات إلى حدها</h2>' +
+    '<span class="text-[10px] text-slate-400">بقي ' + daysLeft + ' يومًا على نهاية الشهر</span></div>' +
+    '<div class="space-y-2.5">' + prog.slice(0, 3).map(x => {
+      const pct = x.pct != null ? x.pct : (x.budgetMinor ? x.spentMinor / x.budgetMinor : 0);
+      const remain = (x.budgetMinor || 0) - (x.spentMinor || 0);
+      const w = Math.min(100, Math.max(0, Math.round(pct * 100)));
+      return '<button type="button" data-jump-cat="' + esc(x.category) + '" class="block w-full text-right">' +
+        '<span class="flex items-center justify-between text-xs mb-1">' +
+          '<span class="flex items-center gap-1.5 font-bold text-slate-800">' + catIcon(x.category, 'w-4 h-4') + ' ' + esc(x.category) + '</span>' +
+          '<span class="font-bold ' + (remain < 0 ? 'text-red-600' : 'text-slate-600') + '">' +
+            (remain < 0 ? 'تجاوزت الحد بـ ' + money(-remain) : 'بقي ' + money(remain)) + ' · ' + pctIso(pct) + '</span></span>' +
+        '<span class="block h-2 w-full bg-slate-200 rounded-full overflow-hidden"><span style="width:' + w + '%" class="block h-full rounded-full ' + budgetBarClass(pct, warnAtOf(x.thresholds)) + '"></span></span>' +
+      '</button>';
+    }).join('') + '</div></section>';
+}
+function upcomingHTML() {
+  const list = (state.upcomingRecurring || []).filter(u => !u.overdue);
+  if (!list.length) return '';
+  const today = cairoTodayStr();
+  const label = d => d === today ? 'اليوم' : (d === addDaysStr(today, 1) ? 'غدًا' : fmtDate(d));
+  return '<section class="bg-white rounded-2xl p-3.5 border border-slate-200/70 shadow-xs">' +
+    '<h2 class="text-xs font-bold text-slate-700 mb-2">القادم هذا الأسبوع</h2>' +
+    '<div class="space-y-2">' + list.map(u =>
+      '<div class="flex items-center justify-between gap-2 text-xs">' +
+        '<span class="flex items-center gap-1.5 min-w-0">' + catIcon(u.category, 'w-4 h-4') +
+          '<span class="font-bold text-slate-800 truncate">' + esc(u.item) + ' · ' + esc(u.category) + '</span></span>' +
+        '<span class="shrink-0 text-slate-500">' + esc(label(u.date)) + ' · <strong class="text-slate-800">' + money(u.amountMinor, u.currency || state.baseCurrency) + '</strong></span>' +
+      '</div>').join('') + '</div></section>';
 }
 function entryTitle(e) {
   if (e.type === 'income' || e.source) return (e.source || 'دخل') + (e.statement && e.statement !== e.source ? ' — ' + e.statement : '');
@@ -821,20 +899,23 @@ function renderTimelineEntry(e, withActions) {
       (withActions
         ? '<button type="button" data-edit-entry="' + esc(e.id) + '" title="تعديل" class="p-1 text-slate-300 hover:text-[#0F5132] transition-colors">' +
             '<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16.9 4.6a2.1 2.1 0 0 1 3 3L8 19.5 3.5 21 5 16.5 16.9 4.6Z"/></svg></button>' +
+          (withActions === 'edit' ? '' :
           '<button type="button" data-del-entry="' + esc(e.id) + '" title="حذف" class="p-1 text-slate-300 hover:text-red-500 transition-colors">' +
-            '<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg></button>'
+            '<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg></button>')
         : '') +
     '</div></div>';
 }
 function repeatChipsHTML() {
-  if (!state.lastItems || !state.lastItems.length) return '';
-  const chips = state.lastItems.slice(0, 5).map((it, i) => {
+  const source = (state.topItems && state.topItems.length) ? state.topItems : state.lastItems;
+  if (!source || !source.length) return '';
+  const chips = source.slice(0, 5).map((it, i) => {
     const item = typeof it === 'string' ? { item: it } : it;
     return '<button type="button" data-repeat="' + i + '" class="shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border border-dashed border-amber-300 bg-amber-50/60 text-slate-700">' +
-      catIcon(item.category || '', 'w-4 h-4') + esc((item.item || item.name || '') + (item.category ? ' · ' + item.category : '')) + '</button>';
+      catIcon(item.category || '', 'w-4 h-4') + esc((item.item || item.name || '') + (item.category ? ' · ' + item.category : '')) +
+      (item.count ? '<span class="text-[10px] text-amber-700">×' + item.count + '</span>' : '') + '</button>';
   }).join('');
   return '<section class="bg-white rounded-2xl p-3.5 border border-slate-200/70 shadow-xs">' +
-    '<h2 class="text-xs font-bold text-slate-700 mb-2">كرر آخر مصروف</h2>' +
+    '<h2 class="text-xs font-bold text-slate-700 mb-2">الأكثر استخدامًا — اضغط للتكرار</h2>' +
     '<div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">' + chips + '</div></section>';
 }
 function renderToday() {
@@ -919,6 +1000,9 @@ function renderToday() {
       '</div></section>';
   }
 
+  html += attentionHTML();
+  html += topBudgetsHTML();
+
   // Savings goal ring + recording streak
   const target = state.savingsTargetMinor || 0;
   const saved = state.savingsSavedMinor || 0;
@@ -985,6 +1069,7 @@ function renderToday() {
       '</div></section>';
   }
 
+  html += upcomingHTML();
   html += repeatChipsHTML();
 
   const recent5 = (state.homeEntries || []).slice(0, 5);
@@ -992,7 +1077,7 @@ function renderToday() {
     '<div class="flex items-center justify-between mb-3"><h2 class="text-sm font-bold text-slate-800">أحدث القيود</h2>' +
     '<button type="button" id="see-all-entries" class="text-xs font-bold text-[#0F5132] hover:underline">عرض كل القيود ←</button></div>' +
     (recent5.length
-      ? '<div class="relative pr-3 border-r-2 border-amber-200 space-y-3">' + recent5.map(e => renderTimelineEntry(e, false)).join('') + '</div>'
+      ? '<div class="relative pr-3 border-r-2 border-amber-200 space-y-3">' + recent5.map(e => renderTimelineEntry(e, 'edit')).join('') + '</div>'
       : emptyHTML('لا قيود بعد هذا الشهر — أضف أول قيد بزر +')) +
     '</section></div>';
   return html;
@@ -2755,11 +2840,11 @@ function bindDynamicEvents() {
   document.querySelectorAll('.go-analytics').forEach(btn => btn.addEventListener('click', () => goTab('analytics')));
   document.querySelectorAll('[data-repeat]').forEach(btn => {
     btn.addEventListener('click', () => {
-      const it = state.lastItems[+btn.dataset.repeat];
+      const it = ((state.topItems && state.topItems.length) ? state.topItems : state.lastItems)[+btn.dataset.repeat];
       const item = typeof it === 'string' ? { item: it } : it;
       openAddSheet({ type: 'expense', category: item.category || '', item: item.item || item.name || '',
         amountMinor: item.amountMinor, currency: item.currency });
-      toast('تم تعبئة النموذج من آخر مصروف — أكّد المبلغ ثم احفظ.');
+      toast('تم تعبئة النموذج من البند الأكثر استخدامًا — أكّد المبلغ ثم احفظ.');
     });
   });
 
